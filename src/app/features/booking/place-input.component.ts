@@ -182,9 +182,10 @@ export class PlaceInputComponent {
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       this.active.set(n ? (this.active() - 1 + n) % n : -1);
-    } else if (e.key === 'Enter' && this.open() && this.active() >= 0) {
+    } else if (e.key === 'Enter' && this.open() && n) {
+      // Enter picks the highlighted place (or the first match) instead of submitting the form.
       e.preventDefault();
-      this.choose(this.matches()[this.active()]);
+      this.choose(this.matches()[this.active() >= 0 ? this.active() : 0]);
     } else if (e.key === 'Escape') {
       this.open.set(false);
     }

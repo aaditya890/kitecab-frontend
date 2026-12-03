@@ -125,7 +125,7 @@ const ACTION_LABEL: Record<string, string> = {
         >
           <p class="text-sm"><b>Next:</b> {{ n.text }}</p>
           @if (n.action) {
-            <button type="button" class="kc-adm-btn-primary" (click)="n.action!()">
+            <button type="button" class="kc-adm-btn-primary" (click)="n.action!()" [disabled]="busy()">
               {{ n.button }}
             </button>
           }
@@ -205,14 +205,18 @@ const ACTION_LABEL: Record<string, string> = {
               <button type="button" class="kc-adm-btn" (click)="toggle('edit')">Edit trip</button>
               @if (b.status !== 'completed' && b.status !== 'cancelled') {
                 @if (b.status === 'new') {
-                  <button type="button" class="kc-adm-btn" (click)="setStatus('confirmed')">Mark confirmed</button>
+                  <button type="button" class="kc-adm-btn" (click)="setStatus('confirmed')" [disabled]="busy()">
+                    Mark confirmed
+                  </button>
                 }
                 <button type="button" class="kc-adm-btn" (click)="toggle('complete')">Trip completed</button>
                 <button type="button" class="kc-adm-btn !text-red-700" (click)="toggle('cancel')">
                   Cancel booking
                 </button>
               } @else {
-                <button type="button" class="kc-adm-btn" (click)="setStatus('confirmed')">Re-open</button>
+                <button type="button" class="kc-adm-btn" (click)="setStatus('confirmed')" [disabled]="busy()">
+                  Re-open
+                </button>
               }
             </div>
 
@@ -346,7 +350,8 @@ const ACTION_LABEL: Record<string, string> = {
           <section class="kc-adm-card p-5">
             <h2 class="font-semibold">Timeline</h2>
             <ol class="mt-3 border-l-2 border-kc-line pl-4">
-              @for (a of activity(); track a.id) {
+              @for (t of timeline(); track t.a.id) {
+                @let a = t.a;
                 <li class="relative pb-3 text-sm">
                   <span class="absolute top-1.5 -left-[21px] size-2.5 rounded-full bg-kc-teal"></span>
                   <p>
@@ -354,8 +359,11 @@ const ACTION_LABEL: Record<string, string> = {
                     @if (a.detail) {
                       — {{ a.detail }}
                     }
+                    @if (t.n > 1) {
+                      <span class="kc-adm-pill ml-1">×{{ t.n }}</span>
+                    }
                   </p>
-                  <p class="text-xs text-kc-muted">{{ stamp(a.created_at) }} · {{ a.actor_name }}</p>
+                  <p class="text-xs text-kc-muted">{{ stamp(a.created_at) }} · {{ a.actor_name || 'System' }}</p>
                 </li>
               } @empty {
                 <li class="text-sm text-kc-muted">No activity yet.</li>
@@ -388,14 +396,28 @@ const ACTION_LABEL: Record<string, string> = {
                   <kc-contact [mobile]="d.mobile" [text]="tripForDriver()" />
                 </div>
               </div>
+              @let ds = sent().driver;
+              @let changed = !!ds && driverChangedAfter(ds);
               <button
                 type="button"
-                class="kc-adm-btn-primary mt-3 w-full"
+                class="mt-3 w-full"
+                [class]="ds && !changed ? 'kc-adm-btn' : 'kc-adm-btn-primary'"
                 (click)="resend('driver-whatsapp')"
                 [disabled]="busy()"
               >
-                Send driver details to customer
+                {{ ds && !changed ? 'Send driver details again' : 'Send driver details to customer' }}
               </button>
+              @if (ds) {
+                <p class="mt-1.5 text-center text-xs" [class]="changed ? 'text-amber-700' : 'text-emerald-700'">
+                  {{
+                    changed
+                      ? 'Driver changed after details were sent ' + ago(ds) + ' — send again'
+                      : '✓ Sent to customer ' + ago(ds)
+                  }}
+                </p>
+              } @else {
+                <p class="mt-1.5 text-center text-xs text-amber-700">Not sent to the customer yet</p>
+              }
             }
             <label class="mt-3 block text-sm"
               ><span class="kc-adm-label">{{ b.driver_id ? 'Change driver' : 'Driver' }}</span>
@@ -456,7 +478,7 @@ const ACTION_LABEL: Record<string, string> = {
               </div>
             </dl>
             <ul class="mt-3 space-y-2 text-sm">
-              @for (p of payments(); track p.id) {
+              @for (p of shownPayments(); track p.id) {
                 <li class="rounded-lg border border-kc-line p-2">
                   <div class="flex items-center justify-between">
                     <kc-badge [value]="p.status" /><span>{{ rs(p.amount_paid ?? p.advance_amount) }}</span>
@@ -494,27 +516,98 @@ const ACTION_LABEL: Record<string, string> = {
               } @empty {
                 <li class="text-kc-muted">No payment link yet.</li>
               }
+              @if (oldLinks() && !showOldLinks()) {
+                <li>
+                  <button
+                    type="button"
+                    class="text-xs font-medium text-kc-muted hover:text-kc-teal"
+                    (click)="showOldLinks.set(true)"
+                  >
+                    + {{ oldLinks() }} old {{ oldLinks() === 1 ? 'link' : 'links' }} (cancelled / expired)
+                  </button>
+                </li>
+              }
             </ul>
-            <div class="mt-3 grid gap-2">
-              @if (paid() === 0 && b.status !== 'cancelled' && b.status !== 'completed') {
+            @let open = b.status !== 'cancelled' && b.status !== 'completed';
+            <div class="mt-4 rounded-xl border border-kc-line">
+              <p
+                class="border-b border-kc-line px-3 py-2 text-[11px] font-semibold tracking-wider text-kc-muted uppercase"
+              >
+                WhatsApp messages
+              </p>
+              <!-- customer: booking + pay link -->
+              <div class="flex items-center justify-between gap-2 border-b border-kc-line/70 px-3 py-2.5">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium">
+                    {{ noAdvance() ? 'Customer · booking details' : 'Customer · booking + pay link' }}
+                  </p>
+                  @if (sent().customer; as t) {
+                    <p class="text-xs text-emerald-700">✓ Sent {{ ago(t) }}</p>
+                  } @else {
+                    <p class="text-xs text-amber-700">Not sent yet</p>
+                  }
+                </div>
+                @if (open && (noAdvance() || paid() > 0)) {
+                  <button
+                    type="button"
+                    class="kc-adm-btn shrink-0 !px-2.5 text-xs"
+                    (click)="resend('customer-whatsapp')"
+                    [disabled]="busy()"
+                  >
+                    {{ sent().customer ? 'Send again' : 'Send' }}
+                  </button>
+                } @else if (paid() === 0 && open) {
+                  @if (latestPayment()?.status === 'PENDING') {
+                    <button
+                      type="button"
+                      class="kc-adm-btn shrink-0 !px-2.5 text-xs"
+                      (click)="resend('customer-whatsapp')"
+                      [disabled]="busy()"
+                    >
+                      Send again
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="kc-adm-btn-primary shrink-0 !px-2.5 text-xs"
+                      (click)="resend('new-payment-link')"
+                      [disabled]="busy()"
+                    >
+                      {{ payments().length ? 'New link + send' : 'Create link + send' }}
+                    </button>
+                  }
+                }
+              </div>
+              <!-- admins -->
+              <div class="flex items-center justify-between gap-2 px-3 py-2.5">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium">Admins · new booking alert</p>
+                  @if (sent().admin; as t) {
+                    <p class="text-xs text-emerald-700">✓ Sent {{ ago(t) }}</p>
+                  } @else {
+                    <p class="text-xs text-amber-700">Not sent yet</p>
+                  }
+                </div>
                 <button
                   type="button"
-                  class="kc-adm-btn-primary"
-                  (click)="resend('new-payment-link')"
+                  class="kc-adm-btn shrink-0 !px-2.5 text-xs"
+                  (click)="resend('admin-whatsapp')"
                   [disabled]="busy()"
                 >
-                  {{ payments().length ? 'New payment link + WhatsApp' : 'Create payment link + WhatsApp' }}
+                  {{ sent().admin ? 'Send again' : 'Send' }}
                 </button>
-              }
-              @if (latestPayment()?.status === 'PENDING') {
-                <button type="button" class="kc-adm-btn" (click)="resend('customer-whatsapp')" [disabled]="busy()">
-                  Resend booking WhatsApp
-                </button>
-              }
-              <button type="button" class="kc-adm-btn" (click)="resend('admin-whatsapp')" [disabled]="busy()">
-                Resend admin alert
-              </button>
+              </div>
             </div>
+            @if (paid() === 0 && open && latestPayment()?.status === 'PENDING') {
+              <button
+                type="button"
+                class="mt-2 w-full text-xs font-medium text-kc-muted hover:text-kc-teal"
+                (click)="resend('new-payment-link')"
+                [disabled]="busy()"
+              >
+                Link not working? Make a new link and send it
+              </button>
+            }
           </section>
         </div>
       </div>
@@ -572,6 +665,39 @@ export class BookingDetailComponent implements OnInit {
   private readonly chosenDriver = signal<number | null>(null);
 
   protected readonly latestPayment = computed<Payment | null>(() => this.payments()[0] ?? null);
+  /** When each WhatsApp was last sent (from the timeline, newest first): shows "Sent …" and guards resends. */
+  protected readonly sent = computed(() => {
+    const last = (...details: string[]) =>
+      this.activity().find((a) => a.action === 'whatsapp' && details.includes(a.detail ?? ''))?.created_at ?? null;
+    return {
+      customer: last('Booking WhatsApp sent', 'Payment link sent'),
+      admin: last('Admin alert sent'),
+      driver: last('Driver details sent to customer'),
+    };
+  });
+  /** No online advance on this booking (advance 0): the customer gets the booking message without a Pay button. */
+  protected readonly noAdvance = computed(() => (this.b()?.advance_amount ?? 1) === 0);
+  /** True when a driver/car change was logged after the details went out. */
+  protected driverChangedAfter(when: string): boolean {
+    return this.activity().some((a) => a.action === 'driver' && a.created_at > when);
+  }
+  /** Latest link, paid links and open links; old cancelled/expired ones stay folded. */
+  protected readonly showOldLinks = signal(false);
+  private readonly keyPayments = computed(() =>
+    this.payments().filter((p, i) => i === 0 || p.status === 'PAID' || p.status === 'PENDING'),
+  );
+  protected readonly shownPayments = computed(() => (this.showOldLinks() ? this.payments() : this.keyPayments()));
+  protected readonly oldLinks = computed(() => this.payments().length - this.keyPayments().length);
+  /** Timeline with back-to-back repeats (same action + detail) folded into one row with a count. */
+  protected readonly timeline = computed(() => {
+    const out: { a: Activity; n: number }[] = [];
+    for (const a of this.activity()) {
+      const last = out[out.length - 1];
+      if (last && last.a.action === a.action && last.a.detail === a.detail) last.n++;
+      else out.push({ a, n: 1 });
+    }
+    return out;
+  });
   protected readonly paid = computed(() =>
     this.payments()
       .filter((p) => p.status === 'PAID')
@@ -721,6 +847,7 @@ export class BookingDetailComponent implements OnInit {
   }
 
   private async update(patch: Record<string, unknown>, success: string): Promise<boolean> {
+    if (this.busy()) return false; // a second click while the first is still saving
     this.busy.set(true);
     const okay = await this.toast.run(
       async () => ok(await (await this.db.db()).from('bookings').update(patch).eq('id', this.bookingId)),
@@ -866,12 +993,16 @@ export class BookingDetailComponent implements OnInit {
   protected async resend(
     action: 'customer-whatsapp' | 'admin-whatsapp' | 'new-payment-link' | 'driver-whatsapp',
   ): Promise<void> {
-    if (
-      action === 'new-payment-link' &&
-      this.payments().length &&
-      !confirm('Cancel the old unpaid link and send a new one on WhatsApp?')
-    )
-      return;
+    if (this.busy()) return;
+    const key = action === 'driver-whatsapp' ? 'driver' : action === 'admin-whatsapp' ? 'admin' : 'customer';
+    const when = this.sent()[key];
+    const what = { driver: 'Driver details', admin: 'Admin alert', customer: 'Booking WhatsApp' }[key];
+    const warn: string[] = [];
+    if (when) warn.push(`${what} was already sent ${ago(when)} (${stamp(when)}).`);
+    if (key === 'driver' && when && this.driverChangedAfter(when)) warn.push('The driver or car changed after that.');
+    if (action === 'new-payment-link' && this.payments().some((p) => p.status === 'PENDING'))
+      warn.push('The old unpaid link will be cancelled and a new one sent.');
+    if (warn.length && !confirm(`${warn.join('\n')}\n\nSend again?`)) return;
     this.busy.set(true);
     const msg = {
       'customer-whatsapp': 'Booking WhatsApp sent',
@@ -893,6 +1024,7 @@ export class BookingDetailComponent implements OnInit {
   }
 
   protected async invoice(): Promise<void> {
+    if (this.busy()) return;
     this.busy.set(true);
     const b = this.b()!;
     await this.toast.run(

@@ -117,7 +117,7 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
   doc.text('Cab', M + 28 + doc.getTextWidth('Kite'), 19);
   ink([220, 235, 238]);
   font('normal', 8.5);
-  doc.text('TAXI SERVICE  ·  CHHATTISGARH', M + 28, 25);
+  doc.text('TAXI SERVICE  |  CHHATTISGARH & NAGPUR', M + 28, 25);
   const a = SITE.contact.address;
   doc.text(`${a.line}, ${a.city} ${a.postalCode || '492001'}`, M + 28, 30.5);
 
@@ -177,7 +177,7 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
   const rental = b.booking_type === 'local-rental';
   stroke(LINE);
   doc.setLineWidth(0.3);
-  doc.roundedRect(M, y, W - M * 2, rental ? 24 : 30, 2.5, 2.5);
+  doc.roundedRect(M, y, W - M * 2, rental ? 28 : 30, 2.5, 2.5);
   ink(TEAL);
   font('bold', 8);
   doc.text('ROUTE', M + 5, y + 7);
@@ -193,7 +193,7 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
   if (rental) {
     ink(INK);
     font('normal', 9);
-    doc.text(`Package: ${clean(b.rental_package) || 'Local rental'}`, M + 12, y + 21.5 + 0);
+    doc.text(`Package: ${clean(b.rental_package) || 'Local rental'}`, M + 12, y + 24);
   } else {
     stroke(LINE);
     doc.setLineDashPattern([0.8, 0.8], 0);
@@ -213,7 +213,7 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
     font('normal', 8.5);
     doc.text(facts.join('  ·  '), W - M - 5, y + 25, { align: 'right' });
   }
-  y += rental ? 30 : 36;
+  y += rental ? 34 : 36;
 
   // ---------- fare table ----------
   const tripText = rental
@@ -245,6 +245,10 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
       fontSize: 8.5,
     },
     columnStyles: { 1: { halign: 'right', cellWidth: 40 } },
+    didParseCell: (d) => {
+      if (d.section === 'head' && d.column.index === 1) d.cell.styles.halign = 'right';
+    },
+    alternateRowStyles: { fillColor: [251, 251, 249] },
     bodyStyles: { lineWidth: { bottom: 0.2 } },
   });
   y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6;
@@ -296,16 +300,28 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
   font('normal', 8.5);
   const notes = [
     'Fares are fixed for the trip shown. Toll tax, parking and state entry tax are paid as actual.',
+    'The balance is paid to the driver after the trip (cash or UPI).',
     'Please check the details and tell us about any issue within 24 hours.',
     'This is a computer-generated invoice and needs no signature.',
   ];
   notes.forEach((n, i) => doc.text(`•  ${n}`, M, y + 6 + i * 5));
+  y += 6 + notes.length * 5 + 6;
 
-  ink(INK);
-  font('bold', 11);
-  doc.text('Thank you for riding with KiteCab!', W / 2, 268, {
-    align: 'center',
-  });
+  // ---------- thank-you + help banner ----------
+  const bh = 22;
+  fill([233, 243, 245]);
+  doc.roundedRect(M, y, W - M * 2, bh, 3, 3, 'F');
+  fill(TEAL);
+  doc.roundedRect(M, y, 2.2, bh, 1.1, 1.1, 'F');
+  ink(TEAL_DARK);
+  font('bold', 12);
+  doc.text('Thank you for riding with KiteCab!', M + 8, y + 9);
+  ink(MUTED);
+  font('normal', 8.5);
+  doc.text('Need help with this trip? Call or WhatsApp us, we are available 24x7.', M + 8, y + 15.5);
+  ink(TEAL);
+  font('bold', 10);
+  doc.text(x.phone, W - M - 6, y + 12.5, { align: 'right' });
 
   // ---------- footer ----------
   fill(TEAL);

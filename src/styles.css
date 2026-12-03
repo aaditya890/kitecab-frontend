@@ -181,23 +181,41 @@
   a.kc-adm-card {
     @apply transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-12px_rgba(16,24,40,0.18)];
   }
+  /* Lists: every row is its own small white card with a soft shadow, on a light grey tray,
+     so rows never run together like a paragraph. */
+  .kc-adm-card:has(> div > .kc-adm-table),
+  .kc-adm-card:has(> .kc-adm-table) {
+    @apply bg-[#f4f5f2];
+  }
   .kc-adm-table {
-    @apply w-full text-left text-sm;
+    @apply w-full border-separate border-spacing-x-0 border-spacing-y-2 px-2 text-left text-sm;
   }
   .kc-adm-table th {
-    @apply border-b border-kc-line bg-kc-surface/70 px-4 py-2.5 text-[11px] font-semibold tracking-wider whitespace-nowrap text-kc-muted uppercase;
+    @apply px-4 pt-3 pb-0.5 text-[11px] font-semibold tracking-wider whitespace-nowrap text-kc-muted uppercase;
   }
   .kc-adm-table td {
-    @apply border-b border-kc-line/70 px-4 py-3 align-top;
+    @apply border-y border-black/[0.06] bg-white px-4 py-3.5 align-middle transition-[background-color,border-color] duration-150;
+  }
+  .kc-adm-table td:first-child {
+    @apply rounded-l-xl border-l;
+  }
+  .kc-adm-table td:last-child {
+    @apply rounded-r-xl border-r;
   }
   .kc-adm-table tbody tr {
-    @apply transition-colors duration-150;
+    filter: drop-shadow(0 1px 1.5px rgb(16 24 40 / 0.06));
   }
-  .kc-adm-table tbody tr:hover {
-    @apply bg-kc-teal/[0.03];
+  .kc-adm-table tbody tr:hover td {
+    @apply border-kc-teal/25 bg-[#fbfdfd];
   }
-  .kc-adm-table tbody tr:last-child td {
-    @apply border-b-0;
+  .kc-adm-table td[colspan] {
+    @apply rounded-xl border;
+  }
+  .kc-adm-table tr.kc-row-on td {
+    @apply border-kc-teal/40 bg-[#eef6f7];
+  }
+  .kc-adm-table tr.kc-row-dirty td {
+    @apply border-amber-200 bg-amber-50/60;
   }
   .kc-icon-btn {
     @apply inline-grid size-8 shrink-0 place-items-center rounded-lg transition duration-150 hover:-translate-y-px active:scale-95;
@@ -213,6 +231,35 @@
   }
   .kc-adm-h1 {
     @apply text-2xl font-semibold tracking-tight text-kc-ink;
+  }
+  /* grey filled control inside the filter bar card (select, date, small input) */
+  .kc-adm-filter {
+    @apply h-10 rounded-xl border-0 bg-kc-surface px-3 text-sm outline-none focus:bg-white focus:ring-2 focus:ring-kc-teal/20;
+  }
+  /* compact number input inside a table row */
+  .kc-adm-cell-input {
+    @apply h-9 w-24 rounded-lg border border-kc-line bg-white px-2.5 text-sm tabular-nums outline-none focus:border-kc-teal focus:ring-2 focus:ring-kc-teal/15;
+  }
+  /* small rounded tag: dates, states, counts */
+  .kc-adm-pill {
+    @apply inline-flex items-center gap-1 rounded-md bg-kc-surface px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-kc-muted;
+  }
+  /* on/off switch: <button class="kc-adm-switch" [class.kc-adm-switch-on]="on"> */
+  .kc-adm-switch {
+    @apply relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full bg-zinc-300 transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-kc-teal/30 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60;
+  }
+  .kc-adm-switch::after {
+    content: '';
+    @apply absolute left-0.5 size-5 rounded-full bg-white shadow transition-transform duration-150;
+  }
+  .kc-adm-switch-on {
+    @apply bg-kc-teal;
+  }
+  .kc-adm-switch-on::after {
+    @apply translate-x-4;
+  }
+  .kc-adm-card-head {
+    @apply flex flex-wrap items-center justify-between gap-3 border-b border-kc-line px-5 py-3.5;
   }
   .kc-nav-active {
     @apply bg-white/10 text-white;

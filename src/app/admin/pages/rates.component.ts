@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { AdminDbService } from '../core/admin-db.service';
 import { ok } from '../core/paged-list';
 import { ToastService } from '../core/toast.service';
+import { PageHeadComponent } from '../ui/page-head.component';
 
 interface Rental {
   id?: number;
@@ -39,21 +40,26 @@ const RT_NUMBERS = [
 
 @Component({
   selector: 'kc-admin-rates',
-  imports: [FormsModule],
+  imports: [FormsModule, PageHeadComponent],
   template: `
-    <h1 class="kc-adm-h1">Local rental and round trip prices</h1>
+    <kc-page-head
+      title="Local rental and round trip"
+      sub="Prices for packages and round trips. The website booking form updates within about a minute."
+    />
 
     <section class="kc-adm-card mt-5 overflow-hidden">
-      <div class="flex items-center justify-between border-b border-kc-line px-4 py-3">
-        <h2 class="font-semibold">Local rental packages</h2>
+      <div class="kc-adm-card-head">
+        <div>
+          <h2 class="font-semibold">Local rental packages</h2>
+          <p class="text-xs text-kc-muted">Hours + km included, fixed price per car type.</p>
+        </div>
         <button type="button" class="kc-adm-btn" (click)="addRental()">+ Add package</button>
       </div>
       <div class="overflow-x-auto">
         <table class="kc-adm-table">
           <thead>
             <tr>
-              <th>Hours</th>
-              <th>Km</th>
+              <th>Package</th>
               <th>Hatchback ₹</th>
               <th>Sedan ₹</th>
               <th>SUV ₹</th>
@@ -63,27 +69,85 @@ const RT_NUMBERS = [
           </thead>
           <tbody>
             @for (r of rentals(); track $index) {
+              <tr [class.kc-row-dirty]="dirty.has(r)">
+                <td class="whitespace-nowrap">
+                  <span class="inline-flex items-center gap-1.5 text-sm text-kc-muted">
+                    <input
+                      class="kc-adm-cell-input !w-16"
+                      type="number"
+                      min="1"
+                      aria-label="Hours"
+                      [(ngModel)]="r.hours"
+                      (ngModelChange)="touch(r)"
+                    />
+                    h ·
+                    <input
+                      class="kc-adm-cell-input !w-20"
+                      type="number"
+                      min="1"
+                      aria-label="Km"
+                      [(ngModel)]="r.km"
+                      (ngModelChange)="touch(r)"
+                    />
+                    km
+                  </span>
+                </td>
+                <td>
+                  <input
+                    class="kc-adm-cell-input"
+                    type="number"
+                    min="1"
+                    aria-label="Hatchback price"
+                    [(ngModel)]="r.hatchback_price"
+                    (ngModelChange)="touch(r)"
+                  />
+                </td>
+                <td>
+                  <input
+                    class="kc-adm-cell-input"
+                    type="number"
+                    min="1"
+                    aria-label="Sedan price"
+                    [(ngModel)]="r.sedan_price"
+                    (ngModelChange)="touch(r)"
+                  />
+                </td>
+                <td>
+                  <input
+                    class="kc-adm-cell-input"
+                    type="number"
+                    min="1"
+                    aria-label="SUV price"
+                    [(ngModel)]="r.suv_price"
+                    (ngModelChange)="touch(r)"
+                  />
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    class="kc-adm-switch"
+                    [class.kc-adm-switch-on]="r.is_active"
+                    role="switch"
+                    [attr.aria-checked]="r.is_active"
+                    aria-label="Online"
+                    (click)="r.is_active = !r.is_active; touch(r)"
+                  ></button>
+                </td>
+                <td class="text-right">
+                  <button
+                    type="button"
+                    class="kc-adm-btn-primary !px-3"
+                    [disabled]="!dirty.has(r)"
+                    (click)="saveRental(r)"
+                  >
+                    {{ r.id ? 'Save' : 'Add' }}
+                  </button>
+                </td>
+              </tr>
+            } @empty {
               <tr>
-                <td>
-                  <input class="kc-adm-input w-20" type="number" [(ngModel)]="r.hours" />
-                </td>
-                <td>
-                  <input class="kc-adm-input w-20" type="number" [(ngModel)]="r.km" />
-                </td>
-                <td>
-                  <input class="kc-adm-input w-24" type="number" [(ngModel)]="r.hatchback_price" />
-                </td>
-                <td>
-                  <input class="kc-adm-input w-24" type="number" [(ngModel)]="r.sedan_price" />
-                </td>
-                <td>
-                  <input class="kc-adm-input w-24" type="number" [(ngModel)]="r.suv_price" />
-                </td>
-                <td>
-                  <input type="checkbox" [(ngModel)]="r.is_active" aria-label="Online" />
-                </td>
-                <td>
-                  <button type="button" class="kc-adm-btn-primary" (click)="saveRental(r)">Save</button>
+                <td colspan="6" class="py-10 text-center text-kc-muted">
+                  {{ loading() ? 'Loading…' : 'No packages yet.' }}
                 </td>
               </tr>
             }
@@ -93,9 +157,11 @@ const RT_NUMBERS = [
     </section>
 
     <section class="kc-adm-card mt-5 overflow-hidden">
-      <div class="border-b border-kc-line px-4 py-3">
-        <h2 class="font-semibold">Round trip rates</h2>
-        <p class="mt-1 text-sm text-kc-muted">Fare = per-km rate × approx km + base charge for the waiting time.</p>
+      <div class="kc-adm-card-head">
+        <div>
+          <h2 class="font-semibold">Round trip rates</h2>
+          <p class="text-xs text-kc-muted">Fare = per-km rate × approx km + base charge for the waiting time.</p>
+        </div>
       </div>
       <div class="overflow-x-auto">
         <table class="kc-adm-table">
@@ -114,29 +180,58 @@ const RT_NUMBERS = [
           </thead>
           <tbody>
             @for (r of roundTrip(); track r.id) {
-              <tr>
-                <td class="whitespace-nowrap font-medium">
-                  {{ r.waiting_slot }}
-                </td>
+              <tr [class.kc-row-dirty]="dirty.has(r)">
+                <td class="font-medium whitespace-nowrap text-kc-ink">{{ r.waiting_slot }}</td>
                 @for (k of rtNumbers; track k) {
                   <td>
-                    <input class="kc-adm-input w-20" type="number" [(ngModel)]="r[k]" />
+                    <input
+                      class="kc-adm-cell-input"
+                      [class.!w-16]="k.endsWith('per_km')"
+                      [class.!w-20]="!k.endsWith('per_km')"
+                      type="number"
+                      min="1"
+                      [attr.aria-label]="r.waiting_slot + ' ' + k"
+                      [(ngModel)]="r[k]"
+                      (ngModelChange)="touch(r)"
+                    />
                   </td>
                 }
                 <td>
-                  <input type="checkbox" [(ngModel)]="r.is_active" aria-label="Online" />
+                  <button
+                    type="button"
+                    class="kc-adm-switch"
+                    [class.kc-adm-switch-on]="r.is_active"
+                    role="switch"
+                    [attr.aria-checked]="r.is_active"
+                    aria-label="Online"
+                    (click)="r.is_active = !r.is_active; touch(r)"
+                  ></button>
                 </td>
-                <td>
-                  <button type="button" class="kc-adm-btn-primary" (click)="saveRoundTrip(r)">Save</button>
+                <td class="text-right">
+                  <button
+                    type="button"
+                    class="kc-adm-btn-primary !px-3"
+                    [disabled]="!dirty.has(r)"
+                    (click)="saveRoundTrip(r)"
+                  >
+                    Save
+                  </button>
                 </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="9" class="py-10 text-center text-kc-muted">{{ loading() ? 'Loading…' : 'No rates.' }}</td>
               </tr>
             }
           </tbody>
         </table>
       </div>
-      <p class="px-4 py-3 text-sm text-kc-muted">
-        Example: 100 km Sedan with "1 day" waiting = 11 × 100 + 1500 = ₹2,600 (using the numbers above).
-      </p>
+      @if (example(); as ex) {
+        <p class="border-t border-kc-line bg-kc-surface/50 px-5 py-3 text-sm text-kc-muted">
+          Example: 100 km Sedan with “{{ ex.slot }}” waiting = {{ ex.perKm }} × 100 + {{ ex.base }} =
+          <b class="text-kc-ink">₹{{ ex.total.toLocaleString('en-IN') }}</b>
+        </p>
+      }
     </section>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -147,6 +242,20 @@ export class RatesComponent {
   protected readonly rtNumbers = RT_NUMBERS;
   protected readonly rentals = signal<Rental[]>([]);
   protected readonly roundTrip = signal<RoundTrip[]>([]);
+  protected readonly loading = signal(true);
+  /** Rows edited but not saved yet (enables their Save button). */
+  protected readonly dirty = new Set<object>();
+  private readonly tick = signal(0);
+
+  /** Live example using the first active round-trip slot. */
+  protected readonly example = computed(() => {
+    this.tick();
+    const r = this.roundTrip().find((x) => x.is_active) ?? this.roundTrip()[0];
+    if (!r) return null;
+    const perKm = Number(r.sedan_per_km) || 0;
+    const base = Number(r.sedan_base) || 0;
+    return { slot: r.waiting_slot, perKm, base, total: perKm * 100 + base };
+  });
 
   constructor() {
     void this.load();
@@ -158,22 +267,22 @@ export class RatesComponent {
       db.from('rental_packages').select('id,hours,km,hatchback_price,sedan_price,suv_price,is_active').order('hours'),
       db.from('round_trip_rates').select('*').order('sort_order'),
     ]);
+    if (r.error || t.error) this.toast.error(r.error ?? t.error);
+    this.dirty.clear();
     this.rentals.set((r.data ?? []) as Rental[]);
     this.roundTrip.set((t.data ?? []) as RoundTrip[]);
+    this.loading.set(false);
+  }
+
+  protected touch(r: object): void {
+    this.dirty.add(r);
+    this.tick.update((n) => n + 1);
   }
 
   protected addRental(): void {
-    this.rentals.update((l) => [
-      ...l,
-      {
-        hours: 0,
-        km: 0,
-        hatchback_price: 0,
-        sedan_price: 0,
-        suv_price: 0,
-        is_active: true,
-      },
-    ]);
+    const row: Rental = { hours: 0, km: 0, hatchback_price: 0, sedan_price: 0, suv_price: 0, is_active: true };
+    this.dirty.add(row);
+    this.rentals.update((l) => [...l, row]);
   }
 
   private positive(...n: unknown[]): boolean {

@@ -298,16 +298,14 @@ const CHART_H = 160;
               </svg>
               <div class="pointer-events-none absolute top-0 left-0 text-[11px] text-kc-muted">{{ chart().max }}</div>
               <div class="mt-1 flex justify-between text-[11px] text-kc-muted">
-                <span>{{ day(s.daily[0]?.day) }}</span
-                ><span>{{ day(s.daily.at(-1)?.day) }}</span>
+                <span>{{ day(s.daily[0]?.day) }}</span><span>{{ day(s.daily.at(-1)?.day) }}</span>
               </div>
               @if (hovered(); as h) {
                 <div
                   class="pointer-events-none absolute -top-2 z-10 -translate-x-1/2 -translate-y-full rounded-lg bg-kc-ink px-3 py-2 text-xs whitespace-nowrap text-white shadow-lg"
                   [style.left.%]="h.left"
                 >
-                  <b>{{ day(h.day) }}</b
-                  ><br />{{ h.bookings }} bookings · {{ h.enquiries }} price checks
+                  <b>{{ day(h.day) }}</b><br />{{ h.bookings }} bookings · {{ h.enquiries }} price checks
                 </div>
               }
             </div>
@@ -365,8 +363,7 @@ const CHART_H = 160;
               @for (r of typeRows(); track r.key) {
                 <li>
                   <div class="flex justify-between text-sm">
-                    <span>{{ r.label }}</span
-                    ><span class="text-kc-muted">{{ r.n }} · {{ r.pct }}%</span>
+                    <span>{{ r.label }}</span><span class="text-kc-muted">{{ r.n }} · {{ r.pct }}%</span>
                   </div>
                   <div class="mt-1 h-2 rounded-full bg-kc-surface">
                     <div
@@ -624,7 +621,7 @@ export class DashboardComponent {
   );
   protected readonly conversion = computed(() => {
     const t = this.totals();
-    return t.enquiries ? `${Math.round((t.bookings / t.enquiries) * 100)}%` : '–';
+    return t.enquiries ? `${Math.min(100, Math.round((t.bookings / t.enquiries) * 100))}%` : '–';
   });
 
   /** Bars with rounded tops anchored to the baseline, 2px gaps; y scale on a nice max. */

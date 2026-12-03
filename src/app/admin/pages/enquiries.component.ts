@@ -59,18 +59,18 @@ interface Fare {
   suv_price: number;
 }
 
-type Tab = 'due' | 'new' | 'follow_up' | 'contacted' | 'converted' | 'not_interested' | 'invalid' | 'all';
+type Tab = 'due' | 'new' | 'follow_up' | 'not_interested' | 'all';
 
+/** Kept short on purpose. "Interested" = follow_up (customer asked to be called back);
+ *  "Not interested" also holds wrong numbers; booked leads are under All. */
 const TABS: { key: Tab; label: string }[] = [
   { key: 'due', label: 'Call now' },
   { key: 'new', label: 'New' },
-  { key: 'follow_up', label: 'Follow-up' },
-  { key: 'contacted', label: 'Contacted' },
-  { key: 'converted', label: 'Booked' },
+  { key: 'follow_up', label: 'Interested' },
   { key: 'not_interested', label: 'Not interested' },
-  { key: 'invalid', label: 'Wrong number' },
   { key: 'all', label: 'All' },
 ];
+const LOST = ['not_interested', 'invalid'];
 
 const COLS =
   'id,service_type,pickup,drop_or_package,mobile,customer_name,quoted_fare,status,attempts,next_follow_up_at,assigned_to,assigned_name,booking_id,source,past_bookings,lost_reason,created_at';
@@ -268,7 +268,7 @@ const SOURCE_LABEL: Record<string, string> = {
               @for (e of list.rows(); track e.id) {
                 <tr
                   class="cursor-pointer"
-                  [class.!bg-kc-teal/[0.06]]="sel()?.id === e.id"
+                  [class.kc-row-on]="sel()?.id === e.id"
                   [class.opacity-60]="e.status === 'not_interested' || e.status === 'invalid'"
                   (click)="open(e)"
                 >
@@ -569,7 +569,10 @@ export class EnquiriesComponent {
 
   protected async refresh(): Promise<void> {
     const [{ data }] = await Promise.all([(await this.db.db()).rpc('lead_counts'), this.list.load()]);
-    if (data) this.counts.set(data as Record<string, number>);
+    if (data) {
+      const c = data as Record<string, number>;
+      this.counts.set({ ...c, not_interested: (c['not_interested'] ?? 0) + (c['invalid'] ?? 0) });
+    }
   }
 
   private async loadStaff(): Promise<void> {
@@ -586,6 +589,7 @@ export class EnquiriesComponent {
     const t = this.tab();
     if (t === 'due')
       q = q.in('status', OPEN).or(`next_follow_up_at.is.null,next_follow_up_at.lte.${new Date().toISOString()}`);
+    else if (t === 'not_interested') q = q.in('status', LOST);
     else if (t !== 'all') q = q.eq('status', t);
     const s = searchTerm(this.q);
     if (s)

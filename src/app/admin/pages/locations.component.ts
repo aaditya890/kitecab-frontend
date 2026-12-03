@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { AdminDbService } from '../core/admin-db.service';
 import { PagedList, ok, searchTerm, toPage } from '../core/paged-list';
 import { ToastService } from '../core/toast.service';
+import { PageHeadComponent } from '../ui/page-head.component';
 import { PagerComponent } from '../ui/pager.component';
+import { SearchBoxComponent } from '../ui/search-box.component';
 
 interface Row {
   id: number;
@@ -26,51 +28,68 @@ const slugify = (s: string) =>
 /** Places. Switching one off hides every route from or to it on the website. */
 @Component({
   selector: 'kc-admin-locations',
-  imports: [FormsModule, PagerComponent],
+  imports: [FormsModule, PageHeadComponent, PagerComponent, SearchBoxComponent],
   template: `
-    <h1 class="kc-adm-h1">Locations</h1>
-    <p class="mt-1 text-sm text-kc-muted">
-      Switch a place off to stop all online bookings from or to it (for example during a strike or bad roads). Routes
-      stay saved.
-    </p>
+    <kc-page-head
+      title="Locations"
+      sub="Switch a place off to stop all online bookings from or to it (strike, bad roads). Routes stay saved."
+    />
 
-    <form class="kc-adm-card mt-4 flex flex-wrap items-end gap-3 p-4" (ngSubmit)="add()">
-      <label class="text-sm"
-        >New place<input
-          class="kc-adm-input mt-1 block w-60"
-          name="n"
-          placeholder="e.g. Kawardha"
-          [(ngModel)]="newName"
+    <form class="kc-adm-card mt-5 flex flex-wrap items-end gap-3 p-4" (ngSubmit)="add()">
+      <label class="min-w-56 flex-1 sm:flex-none"
+        ><span class="kc-adm-label">New place</span
+        ><input class="kc-adm-input w-full sm:w-64" name="n" placeholder="e.g. Kawardha" [(ngModel)]="newName"
       /></label>
-      <label class="text-sm"
-        >State
-        <select class="kc-adm-input mt-1 block" name="s" [(ngModel)]="newState">
+      <label
+        ><span class="kc-adm-label">State</span>
+        <select class="kc-adm-input w-28" name="s" [(ngModel)]="newState">
           @for (s of states; track s) {
             <option [value]="s">{{ s }}</option>
           }
         </select>
       </label>
-      <button class="kc-adm-btn-primary" type="submit">Add place</button>
-      <span class="text-xs text-kc-muted">Then add its routes in Routes and fares.</span>
+      <button class="kc-adm-btn-primary min-h-11" type="submit" [disabled]="newName.trim().length < 2">
+        + Add place
+      </button>
+      <span class="pb-3 text-xs text-kc-muted">Then add its routes in Routes and fares.</span>
     </form>
 
-    <div class="mt-4 flex flex-wrap gap-2">
-      <input
-        class="kc-adm-input w-full sm:w-72"
-        type="search"
-        placeholder="Search place"
-        [(ngModel)]="q"
-        (ngModelChange)="list.debounce()"
-        aria-label="Search places"
-      />
-      <select class="kc-adm-input" [(ngModel)]="active" (ngModelChange)="list.reset()" aria-label="On or off">
-        <option value="">On and off</option>
-        <option value="on">On only</option>
-        <option value="off">Off only</option>
-      </select>
+    <div class="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="On or off">
+      @for (a of actives; track a.value) {
+        <button
+          type="button"
+          role="tab"
+          class="kc-adm-chip shrink-0 !normal-case"
+          [class.kc-adm-chip-on]="active === a.value"
+          [attr.aria-selected]="active === a.value"
+          (click)="active = a.value; list.reset()"
+        >
+          @if (a.dot) {
+            <span class="size-1.5 rounded-full" [class]="a.dot"></span>
+          }
+          {{ a.label }}
+        </button>
+      }
     </div>
 
-    <div class="kc-adm-card mt-4 overflow-hidden" [class.opacity-60]="list.loading()">
+    <div class="kc-adm-card mt-3 flex flex-wrap items-center gap-2 p-2">
+      <kc-search placeholder="Search place" [(value)]="q" (typed)="list.debounce()" />
+      @if (q || active) {
+        <button
+          type="button"
+          class="h-10 rounded-xl px-3 text-sm font-medium text-kc-teal hover:bg-kc-teal/5"
+          (click)="q = active = ''; list.reset()"
+        >
+          Clear all
+        </button>
+      }
+    </div>
+
+    @if (list.error()) {
+      <p class="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{{ list.error() }}</p>
+    }
+
+    <div class="kc-adm-card mt-4 overflow-hidden transition-opacity" [class.opacity-60]="list.loading()">
       <div class="overflow-x-auto">
         <table class="kc-adm-table">
           <thead>
@@ -83,28 +102,59 @@ const slugify = (s: string) =>
           </thead>
           <tbody>
             @for (l of list.rows(); track l.id) {
-              <tr [class.opacity-50]="!l.is_active">
-                <td class="font-medium">{{ l.name }}</td>
-                <td>{{ l.state }}</td>
-                <td>
-                  <label class="inline-flex items-center gap-2"
-                    ><input type="checkbox" [checked]="l.is_active" (change)="set(l, { is_active: !l.is_active })" />
-                    {{ l.is_active ? 'On' : 'Off' }}</label
-                  >
+              <tr>
+                <td [class.opacity-50]="!l.is_active">
+                  <span class="block font-medium text-kc-ink">{{ l.name }}</span>
+                  <span class="text-xs text-kc-muted">/{{ l.slug }}</span>
                 </td>
                 <td>
-                  <input
-                    type="checkbox"
-                    [checked]="l.is_featured"
-                    (change)="set(l, { is_featured: !l.is_featured })"
+                  <span class="kc-adm-pill">{{ l.state }}</span>
+                </td>
+                <td>
+                  <span class="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      class="kc-adm-switch"
+                      [class.kc-adm-switch-on]="l.is_active"
+                      role="switch"
+                      [attr.aria-checked]="l.is_active"
+                      [attr.aria-label]="'Online bookings ' + l.name"
+                      [disabled]="busy() === l.id"
+                      (click)="set(l, { is_active: !l.is_active })"
+                    ></button>
+                    <span class="text-xs text-kc-muted">{{ l.is_active ? 'On' : 'Off' }}</span>
+                  </span>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    class="kc-icon-btn"
+                    [class]="
+                      l.is_featured
+                        ? 'text-amber-500 hover:bg-amber-50'
+                        : 'text-kc-line hover:bg-kc-surface hover:text-kc-muted'
+                    "
+                    [attr.aria-pressed]="l.is_featured"
                     [attr.aria-label]="'Featured ' + l.name"
-                  />
+                    [title]="l.is_featured ? 'Featured — shown first' : 'Mark as featured'"
+                    [disabled]="busy() === l.id"
+                    (click)="set(l, { is_featured: !l.is_featured })"
+                  >
+                    <svg viewBox="0 0 24 24" class="size-5" fill="currentColor" aria-hidden="true">
+                      <path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" />
+                    </svg>
+                  </button>
                 </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="4" class="py-8 text-center text-kc-muted">
-                  {{ list.loading() ? 'Loading…' : 'No places.' }}
+                <td colspan="4" class="py-14 text-center">
+                  @if (list.loading()) {
+                    <span class="text-kc-muted">Loading…</span>
+                  } @else {
+                    <span class="block font-medium text-kc-ink">No places found</span>
+                    <span class="mt-1 block text-sm text-kc-muted">Add it above if it is new.</span>
+                  }
                 </td>
               </tr>
             }
@@ -120,6 +170,12 @@ export class LocationsComponent {
   private readonly db = inject(AdminDbService);
   private readonly toast = inject(ToastService);
   protected readonly states = ['CG', 'MH', 'MP', 'OD', 'BR', 'UP', 'JH', 'TS', 'AP'];
+  protected readonly actives = [
+    { value: '', label: 'All places', dot: '' },
+    { value: 'on', label: 'Online', dot: 'bg-emerald-500' },
+    { value: 'off', label: 'Switched off', dot: 'bg-zinc-400' },
+  ];
+  protected readonly busy = signal<number | null>(null);
   protected q = '';
   protected active = '';
   protected newName = '';
@@ -140,11 +196,13 @@ export class LocationsComponent {
   }
 
   protected async set(l: Row, patch: Partial<Row>): Promise<void> {
+    this.busy.set(l.id);
     await this.toast.run(
       async () => ok(await (await this.db.db()).from('locations').update(patch).eq('id', l.id)),
       `${l.name} updated`,
     );
     await this.list.load();
+    this.busy.set(null);
   }
 
   protected async add(): Promise<void> {

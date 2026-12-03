@@ -11,6 +11,8 @@ export interface Toast {
 export class ToastService {
   readonly items = signal<Toast[]>([]);
   private next = 1;
+  /** Actions running right now, by their success message — a second click while one runs is ignored. */
+  private readonly running = new Set<string>();
 
   ok(text: string): void {
     this.push(text, 'ok');
@@ -28,6 +30,8 @@ export class ToastService {
 
   /** Runs an action and shows the result. Returns false if it failed. */
   async run(action: () => Promise<unknown>, success: string): Promise<boolean> {
+    if (this.running.has(success)) return false; // double click: the first one is still working
+    this.running.add(success);
     try {
       await action();
       this.ok(success);
@@ -35,6 +39,8 @@ export class ToastService {
     } catch (e) {
       this.error(e);
       return false;
+    } finally {
+      this.running.delete(success);
     }
   }
 

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AdminDbService } from '../core/admin-db.service';
 import { ok } from '../core/paged-list';
 import { ToastService } from '../core/toast.service';
+import { PageHeadComponent } from '../ui/page-head.component';
 
 interface Business {
   name: string;
@@ -17,93 +18,159 @@ interface Business {
  */
 @Component({
   selector: 'kc-admin-settings',
-  imports: [FormsModule],
+  imports: [FormsModule, PageHeadComponent],
   template: `
-    <h1 class="kc-adm-h1">Settings</h1>
+    <kc-page-head
+      title="Settings"
+      sub="Business rules. Public values (phone, email, advance %) update the website within a minute."
+    />
 
     @if (loaded()) {
       <div class="mt-5 grid gap-5 xl:grid-cols-2">
-        <section class="kc-adm-card p-5">
-          <h2 class="font-semibold">Bookings</h2>
-          <label class="mt-4 flex items-center gap-3 text-sm">
-            <input type="checkbox" [(ngModel)]="bookingOpen" />
-            <span
-              ><b>Accept online bookings</b><br /><span class="text-kc-muted"
-                >Switch off to stop all website bookings (customers will be asked to call).</span
-              ></span
+        <section class="kc-adm-card overflow-hidden">
+          <div class="kc-adm-card-head"><h2 class="font-semibold">Bookings</h2></div>
+          <div class="space-y-5 p-5">
+            <div
+              class="flex items-start justify-between gap-4 rounded-xl p-3"
+              [class]="bookingOpen ? 'bg-emerald-50' : 'bg-red-50'"
             >
-          </label>
-          <label class="mt-4 block text-sm"
-            >Advance to pay online (%)
-            <input class="kc-adm-input mt-1 block w-28" type="number" min="0" max="100" [(ngModel)]="advance" />
-            <span class="text-xs text-kc-muted">0 = no online advance. Currently {{ advance }}% of the fare.</span>
-          </label>
-          <button type="button" class="kc-adm-btn-primary mt-4" (click)="saveBookings()">Save</button>
-        </section>
-
-        <section class="kc-adm-card p-5">
-          <h2 class="font-semibold">Admin WhatsApp alerts</h2>
-          <p class="mt-1 text-sm text-kc-muted">
-            Every number here gets the new enquiry, new booking and advance paid messages.
-          </p>
-          <ul class="mt-3 space-y-2">
-            @for (n of adminNumbers(); track $index) {
-              <li class="flex items-center gap-2">
-                <input
-                  class="kc-adm-input w-44"
-                  inputmode="numeric"
-                  [ngModel]="n"
-                  (ngModelChange)="setNumber($index, $event)"
-                  [attr.aria-label]="'Admin number ' + ($index + 1)"
-                />
-                <button type="button" class="kc-adm-btn" (click)="removeNumber($index)">Remove</button>
-              </li>
-            }
-          </ul>
-          <div class="mt-3 flex gap-2">
-            <button type="button" class="kc-adm-btn" (click)="adminNumbers.update((l) => [...l, ''])">
-              + Add number
-            </button>
-            <button type="button" class="kc-adm-btn-primary" (click)="saveNumbers()">Save numbers</button>
+              <div>
+                <p class="text-sm font-semibold" [class]="bookingOpen ? 'text-emerald-900' : 'text-red-900'">
+                  {{ bookingOpen ? 'Online bookings are ON' : 'Online bookings are OFF' }}
+                </p>
+                <p class="mt-0.5 text-xs" [class]="bookingOpen ? 'text-emerald-800' : 'text-red-800'">
+                  Switch off to stop all website bookings (customers will be asked to call).
+                </p>
+              </div>
+              <button
+                type="button"
+                class="kc-adm-switch mt-0.5"
+                [class.kc-adm-switch-on]="bookingOpen"
+                role="switch"
+                [attr.aria-checked]="bookingOpen"
+                aria-label="Accept online bookings"
+                (click)="bookingOpen = !bookingOpen"
+              ></button>
+            </div>
+            <label class="block"
+              ><span class="kc-adm-label">Advance to pay online (%)</span>
+              <span class="flex items-center gap-3">
+                <input class="kc-adm-input w-28" type="number" min="0" max="100" [(ngModel)]="advance" />
+                <span class="text-sm text-kc-muted">
+                  @if (advance > 0) {
+                    ₹{{ ((2000 * advance) / 100).toLocaleString('en-IN') }} on a ₹2,000 fare
+                  } @else {
+                    No online advance
+                  }
+                </span>
+              </span>
+            </label>
+            <button type="button" class="kc-adm-btn-primary" (click)="saveBookings()">Save booking settings</button>
           </div>
         </section>
 
-        <section class="kc-adm-card p-5">
-          <h2 class="font-semibold">Contact shown on the website and invoice</h2>
-          <label class="mt-4 block text-sm"
-            >Phone / WhatsApp<input class="kc-adm-input mt-1 w-full" [(ngModel)]="phone" placeholder="+919009611602"
-          /></label>
-          <label class="mt-3 block text-sm"
-            >Email<input class="kc-adm-input mt-1 w-full" type="email" [(ngModel)]="email"
-          /></label>
-          <label class="mt-3 block text-sm"
-            >Business name<input class="kc-adm-input mt-1 w-full" [(ngModel)]="business.name"
-          /></label>
-          <label class="mt-3 block text-sm"
-            >Address<input class="kc-adm-input mt-1 w-full" [(ngModel)]="business.address"
-          /></label>
-          <label class="mt-3 block text-sm"
-            >GSTIN (leave empty if none)<input class="kc-adm-input mt-1 w-full uppercase" [(ngModel)]="business.gstin"
-          /></label>
-          <button type="button" class="kc-adm-btn-primary mt-4" (click)="saveContact()">Save</button>
+        <section class="kc-adm-card overflow-hidden">
+          <div class="kc-adm-card-head">
+            <div>
+              <h2 class="font-semibold">Admin WhatsApp alerts</h2>
+              <p class="text-xs text-kc-muted">These numbers get new enquiry, new booking and advance paid messages.</p>
+            </div>
+          </div>
+          <div class="p-5">
+            <ul class="space-y-2">
+              @for (n of adminNumbers(); track $index) {
+                <li class="flex items-center gap-2">
+                  <span
+                    class="grid size-11 shrink-0 place-items-center rounded-xl bg-[#15773a]/10 text-xs font-semibold text-[#15773a]"
+                    >{{ $index + 1 }}</span
+                  >
+                  <input
+                    class="kc-adm-input w-full max-w-60 tabular-nums"
+                    inputmode="numeric"
+                    placeholder="10-digit mobile"
+                    [ngModel]="n"
+                    (ngModelChange)="setNumber($index, $event)"
+                    [attr.aria-label]="'Admin number ' + ($index + 1)"
+                  />
+                  <button
+                    type="button"
+                    class="kc-adm-btn size-11 !px-0 text-red-700"
+                    (click)="removeNumber($index)"
+                    aria-label="Remove number"
+                  >
+                    ✕
+                  </button>
+                </li>
+              } @empty {
+                <li class="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  No admin numbers — nobody gets booking alerts on WhatsApp.
+                </li>
+              }
+            </ul>
+            <div class="mt-4 flex gap-2">
+              <button type="button" class="kc-adm-btn" (click)="adminNumbers.update((l) => [...l, ''])">
+                + Add number
+              </button>
+              <button type="button" class="kc-adm-btn-primary" (click)="saveNumbers()">Save numbers</button>
+            </div>
+          </div>
         </section>
 
-        <section class="kc-adm-card p-5">
-          <h2 class="font-semibold">WhatsApp sender (MSG91)</h2>
-          <label class="mt-4 block text-sm"
-            >Sender number<input class="kc-adm-input mt-1 w-full" [(ngModel)]="sender"
-          /></label>
-          <label class="mt-3 block text-sm"
-            >Template namespace<input class="kc-adm-input mt-1 w-full font-mono text-xs" [(ngModel)]="namespace"
-          /></label>
-          <p class="mt-2 text-xs text-kc-muted">
-            Change only if you move to a new MSG91 number. The MSG91 key itself stays on the server.
-          </p>
-          <button type="button" class="kc-adm-btn-primary mt-4" (click)="saveSender()">Save</button>
+        <section class="kc-adm-card overflow-hidden">
+          <div class="kc-adm-card-head"><h2 class="font-semibold">Contact on the website and invoice</h2></div>
+          <div class="grid gap-3 p-5 sm:grid-cols-2">
+            <label
+              ><span class="kc-adm-label">Phone / WhatsApp</span
+              ><input class="kc-adm-input w-full" [(ngModel)]="phone" placeholder="+919009611602"
+            /></label>
+            <label
+              ><span class="kc-adm-label">Email</span
+              ><input class="kc-adm-input w-full" type="email" [(ngModel)]="email"
+            /></label>
+            <label class="sm:col-span-2"
+              ><span class="kc-adm-label">Business name</span
+              ><input class="kc-adm-input w-full" [(ngModel)]="business.name"
+            /></label>
+            <label class="sm:col-span-2"
+              ><span class="kc-adm-label">Address</span
+              ><input class="kc-adm-input w-full" [(ngModel)]="business.address"
+            /></label>
+            <label class="sm:col-span-2"
+              ><span class="kc-adm-label">GSTIN (leave empty if none)</span
+              ><input class="kc-adm-input w-full uppercase" [(ngModel)]="business.gstin"
+            /></label>
+            <div class="sm:col-span-2">
+              <button type="button" class="kc-adm-btn-primary" (click)="saveContact()">Save contact</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="kc-adm-card overflow-hidden">
+          <div class="kc-adm-card-head"><h2 class="font-semibold">WhatsApp sender (MSG91)</h2></div>
+          <div class="grid gap-3 p-5">
+            <label
+              ><span class="kc-adm-label">Sender number</span
+              ><input class="kc-adm-input w-full tabular-nums" [(ngModel)]="sender"
+            /></label>
+            <label
+              ><span class="kc-adm-label">Template namespace</span
+              ><input class="kc-adm-input w-full font-mono text-xs" [(ngModel)]="namespace"
+            /></label>
+            <p class="rounded-xl bg-kc-surface px-3 py-2 text-xs text-kc-muted">
+              Change only if you move to a new MSG91 number. The MSG91 key itself stays on the server.
+            </p>
+            <div>
+              <button type="button" class="kc-adm-btn-primary" (click)="saveSender()">Save sender</button>
+            </div>
+          </div>
         </section>
       </div>
     } @else {
-      <p class="mt-6 text-kc-muted">Loading…</p>
+      <div class="mt-5 grid gap-5 xl:grid-cols-2">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="kc-adm-card h-56 animate-pulse bg-white/60"></div>
+        }
+      </div>
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

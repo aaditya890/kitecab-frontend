@@ -276,6 +276,7 @@ export class BookingWidgetComponent implements OnInit {
 
   protected submit(event: Event): void {
     event.preventDefault();
+    if (this.submitting()) return; // double tap: one booking only
     this.detailsTried.set(true);
     const q = this.quote();
     const car = this.car();

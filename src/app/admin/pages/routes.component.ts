@@ -1,12 +1,15 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { AdminDbService } from '../core/admin-db.service';
-import { downloadCsv } from '../core/format';
+import { downloadCsv, rs } from '../core/format';
 import { PagedList, ok, searchTerm, toPage } from '../core/paged-list';
 import { ToastService } from '../core/toast.service';
+import { ExportButtonComponent } from '../ui/export-button.component';
+import { PageHeadComponent } from '../ui/page-head.component';
 import { PagerComponent } from '../ui/pager.component';
+import { SearchBoxComponent } from '../ui/search-box.component';
 
 interface Row {
   id: number;
@@ -26,137 +29,229 @@ interface Place {
   name: string;
 }
 
+const ACTIVES = [
+  { value: '', label: 'All routes', dot: '' },
+  { value: 'on', label: 'Online', dot: 'bg-emerald-500' },
+  { value: 'off', label: 'Switched off', dot: 'bg-zinc-400' },
+];
+
 const COLS =
   'id,from_location_id,to_location_id,pickup,drop,distance_km,hatchback_price,sedan_price,suv_price,is_active';
 
 @Component({
   selector: 'kc-admin-routes',
-  imports: [FormsModule, PagerComponent],
+  imports: [FormsModule, ExportButtonComponent, PageHeadComponent, PagerComponent, SearchBoxComponent],
   template: `
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="kc-adm-h1">Routes and one-way fares</h1>
-      <div class="flex gap-2">
-        <button type="button" class="kc-adm-btn" (click)="exportCsv()">Export CSV</button>
-        <button type="button" class="kc-adm-btn-primary" (click)="openNew()">+ Add route</button>
-      </div>
-    </div>
-    <p class="mt-1 text-sm text-kc-muted">
-      Changes reach the website booking form within about a minute. Switch a route off to stop online bookings on it.
-    </p>
+    <kc-page-head title="Routes and one-way fares" [sub]="subtitle()">
+      <kc-export (export)="exportCsv()" />
+      <button type="button" class="kc-adm-btn-primary h-10" (click)="openNew()">+ Add route</button>
+    </kc-page-head>
 
     @if (n) {
-      <form class="kc-adm-card mt-4 grid gap-3 p-4 sm:grid-cols-4" (ngSubmit)="create()">
-        <label class="text-sm sm:col-span-2"
-          >From
-          <select class="kc-adm-input mt-1 w-full" name="f" required [(ngModel)]="n.from">
-            @for (p of places(); track p.id) {
-              <option [ngValue]="p.id">{{ p.name }}</option>
-            }
-          </select>
-        </label>
-        <label class="text-sm sm:col-span-2"
-          >To
-          <select class="kc-adm-input mt-1 w-full" name="t" required [(ngModel)]="n.to">
-            @for (p of places(); track p.id) {
-              <option [ngValue]="p.id">{{ p.name }}</option>
-            }
-          </select>
-        </label>
-        <label class="text-sm"
-          >Distance km<input class="kc-adm-input mt-1 w-full" type="number" name="km" [(ngModel)]="n.km"
-        /></label>
-        <label class="text-sm"
-          >Hatchback ₹<input class="kc-adm-input mt-1 w-full" type="number" name="h" [(ngModel)]="n.h"
-        /></label>
-        <label class="text-sm"
-          >Sedan ₹<input class="kc-adm-input mt-1 w-full" type="number" name="s" [(ngModel)]="n.s"
-        /></label>
-        <label class="text-sm"
-          >SUV ₹<input class="kc-adm-input mt-1 w-full" type="number" name="u" [(ngModel)]="n.u"
-        /></label>
-        <label class="flex items-center gap-2 text-sm sm:col-span-4"
-          ><input type="checkbox" name="rev" [(ngModel)]="n.reverse" /> Also add the return route (same km and
-          prices)</label
-        >
-        <div class="flex gap-2 sm:col-span-4">
+      <form class="kc-adm-card mt-5 overflow-hidden" (ngSubmit)="create()">
+        <div class="kc-adm-card-head">
+          <h2 class="font-semibold">New route</h2>
+          <button type="button" class="kc-adm-btn size-9 !px-0" (click)="n = null" aria-label="Close">✕</button>
+        </div>
+        <div class="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-6">
+          <label class="lg:col-span-3"
+            ><span class="kc-adm-label">From</span>
+            <select class="kc-adm-input w-full" name="f" required [(ngModel)]="n.from">
+              <option [ngValue]="null" disabled>Choose a place</option>
+              @for (p of places(); track p.id) {
+                <option [ngValue]="p.id">{{ p.name }}</option>
+              }
+            </select>
+          </label>
+          <label class="lg:col-span-3"
+            ><span class="kc-adm-label">To</span>
+            <select class="kc-adm-input w-full" name="t" required [(ngModel)]="n.to">
+              <option [ngValue]="null" disabled>Choose a place</option>
+              @for (p of places(); track p.id) {
+                <option [ngValue]="p.id">{{ p.name }}</option>
+              }
+            </select>
+          </label>
+          <label class="lg:col-span-1"
+            ><span class="kc-adm-label">Distance (km)</span
+            ><input class="kc-adm-input w-full" type="number" min="1" name="km" [(ngModel)]="n.km"
+          /></label>
+          <label class="lg:col-span-1"
+            ><span class="kc-adm-label">Hatchback ₹</span
+            ><input class="kc-adm-input w-full" type="number" min="1" name="h" [(ngModel)]="n.h"
+          /></label>
+          <label class="lg:col-span-1"
+            ><span class="kc-adm-label">Sedan ₹</span
+            ><input class="kc-adm-input w-full" type="number" min="1" name="s" [(ngModel)]="n.s"
+          /></label>
+          <label class="lg:col-span-1"
+            ><span class="kc-adm-label">SUV ₹</span
+            ><input class="kc-adm-input w-full" type="number" min="1" name="u" [(ngModel)]="n.u"
+          /></label>
+          <label class="flex items-center gap-2 self-end pb-3 text-sm sm:col-span-2 lg:col-span-2"
+            ><input type="checkbox" class="size-4 accent-kc-teal" name="rev" [(ngModel)]="n.reverse" /> Also add the
+            return route</label
+          >
+        </div>
+        <div class="flex gap-2 border-t border-kc-line bg-kc-surface/50 px-5 py-3">
           <button class="kc-adm-btn-primary" type="submit">Add route</button>
           <button class="kc-adm-btn" type="button" (click)="n = null">Cancel</button>
         </div>
       </form>
     }
 
-    <div class="mt-4 flex flex-wrap gap-2">
-      <input
-        class="kc-adm-input w-full sm:w-72"
-        type="search"
-        placeholder="Search a place (pickup or drop)"
-        [(ngModel)]="q"
-        (ngModelChange)="list.debounce()"
-        aria-label="Search routes"
-      />
-      <select class="kc-adm-input" [(ngModel)]="active" (ngModelChange)="list.reset()" aria-label="On or off">
-        <option value="">On and off</option>
-        <option value="on">On only</option>
-        <option value="off">Off only</option>
-      </select>
+    <div class="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="On or off">
+      @for (a of actives; track a.value) {
+        <button
+          type="button"
+          role="tab"
+          class="kc-adm-chip shrink-0 !normal-case"
+          [class.kc-adm-chip-on]="active === a.value"
+          [attr.aria-selected]="active === a.value"
+          (click)="active = a.value; list.reset()"
+        >
+          @if (a.dot) {
+            <span class="size-1.5 rounded-full" [class]="a.dot"></span>
+          }
+          {{ a.label }}
+        </button>
+      }
     </div>
 
-    <div class="kc-adm-card mt-4 overflow-hidden" [class.opacity-60]="list.loading()">
+    <div class="kc-adm-card mt-3 flex flex-wrap items-center gap-2 p-2">
+      <kc-search placeholder="Search a place (pickup or drop)" [(value)]="q" (typed)="list.debounce()" />
+      @if (q || active) {
+        <button
+          type="button"
+          class="h-10 rounded-xl px-3 text-sm font-medium text-kc-teal hover:bg-kc-teal/5"
+          (click)="q = active = ''; list.reset()"
+        >
+          Clear all
+        </button>
+      }
+      <span class="hidden px-2 text-xs text-kc-muted lg:inline">Website updates within ~1 minute.</span>
+    </div>
+
+    @if (list.error()) {
+      <p class="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{{ list.error() }}</p>
+    }
+
+    <div class="kc-adm-card mt-4 overflow-hidden transition-opacity" [class.opacity-60]="list.loading()">
       <div class="overflow-x-auto">
         <table class="kc-adm-table">
           <thead>
             <tr>
               <th>Route</th>
-              <th>Km</th>
-              <th>Hatchback ₹</th>
-              <th>Sedan ₹</th>
-              <th>SUV ₹</th>
+              <th class="!text-right">Hatchback</th>
+              <th class="!text-right">Sedan</th>
+              <th class="!text-right">SUV</th>
               <th>Online</th>
-              <th></th>
+              <th class="w-24"></th>
             </tr>
           </thead>
           <tbody>
             @for (r of list.rows(); track r.id) {
-              <tr [class.opacity-50]="!r.is_active">
-                <td class="min-w-48 font-medium">{{ r.pickup }} → {{ r.drop }}</td>
-                @if (editId() === r.id) {
-                  <td>
-                    <input class="kc-adm-input w-20" type="number" [(ngModel)]="e.distance_km" />
+              @let editing = editId() === r.id;
+              <tr [class.kc-row-on]="editing">
+                <td class="min-w-56" [class.opacity-50]="!r.is_active">
+                  <span class="flex items-center gap-1.5 font-medium text-kc-ink">
+                    {{ r.pickup }}
+                    <svg
+                      viewBox="0 0 24 24"
+                      class="size-3.5 shrink-0 text-kc-muted"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M5 12h14m-5-5 5 5-5 5" />
+                    </svg>
+                    {{ r.drop }}
+                  </span>
+                  @if (editing) {
+                    <label class="mt-1.5 inline-flex items-center gap-1.5 text-xs text-kc-muted"
+                      ><input class="kc-adm-cell-input !h-8 !w-20" type="number" [(ngModel)]="e.distance_km" />
+                      km</label
+                    >
+                  } @else {
+                    <span class="kc-adm-pill mt-1">{{ r.distance_km }} km</span>
+                  }
+                </td>
+                @if (editing) {
+                  <td class="text-right">
+                    <input
+                      class="kc-adm-cell-input"
+                      type="number"
+                      aria-label="Hatchback price"
+                      [(ngModel)]="e.hatchback_price"
+                    />
                   </td>
-                  <td>
-                    <input class="kc-adm-input w-24" type="number" [(ngModel)]="e.hatchback_price" />
+                  <td class="text-right">
+                    <input
+                      class="kc-adm-cell-input"
+                      type="number"
+                      aria-label="Sedan price"
+                      [(ngModel)]="e.sedan_price"
+                    />
                   </td>
-                  <td>
-                    <input class="kc-adm-input w-24" type="number" [(ngModel)]="e.sedan_price" />
-                  </td>
-                  <td>
-                    <input class="kc-adm-input w-24" type="number" [(ngModel)]="e.suv_price" />
-                  </td>
-                  <td></td>
-                  <td class="whitespace-nowrap">
-                    <button type="button" class="kc-adm-btn-primary" (click)="save(r)">Save</button>
-                    <button type="button" class="kc-adm-btn" (click)="editId.set(null)">✕</button>
+                  <td class="text-right">
+                    <input class="kc-adm-cell-input" type="number" aria-label="SUV price" [(ngModel)]="e.suv_price" />
                   </td>
                 } @else {
-                  <td>{{ r.distance_km }}</td>
-                  <td>{{ r.hatchback_price }}</td>
-                  <td>{{ r.sedan_price }}</td>
-                  <td>{{ r.suv_price }}</td>
-                  <td>
-                    <label class="inline-flex items-center gap-2"
-                      ><input type="checkbox" [checked]="r.is_active" (change)="toggle(r)" />
-                      {{ r.is_active ? 'On' : 'Off' }}</label
-                    >
+                  <td class="text-right font-medium tabular-nums" [class.opacity-50]="!r.is_active">
+                    {{ rs(r.hatchback_price) }}
                   </td>
-                  <td>
-                    <button type="button" class="kc-adm-btn" (click)="startEdit(r)">Edit</button>
+                  <td class="text-right font-medium tabular-nums" [class.opacity-50]="!r.is_active">
+                    {{ rs(r.sedan_price) }}
+                  </td>
+                  <td class="text-right font-medium tabular-nums" [class.opacity-50]="!r.is_active">
+                    {{ rs(r.suv_price) }}
                   </td>
                 }
+                <td>
+                  <span class="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      class="kc-adm-switch"
+                      [class.kc-adm-switch-on]="r.is_active"
+                      role="switch"
+                      [attr.aria-checked]="r.is_active"
+                      [attr.aria-label]="'Online bookings ' + r.pickup + ' to ' + r.drop"
+                      [disabled]="busy() === r.id"
+                      (click)="toggle(r)"
+                    ></button>
+                    <span class="text-xs text-kc-muted">{{ r.is_active ? 'On' : 'Off' }}</span>
+                  </span>
+                </td>
+                <td class="text-right whitespace-nowrap">
+                  @if (editing) {
+                    <span class="inline-flex gap-1.5">
+                      <button type="button" class="kc-adm-btn-primary !px-3" (click)="save(r)">Save</button>
+                      <button
+                        type="button"
+                        class="kc-adm-btn size-9 !px-0"
+                        aria-label="Cancel"
+                        (click)="editId.set(null)"
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  } @else {
+                    <button type="button" class="kc-adm-btn" (click)="startEdit(r)">Edit</button>
+                  }
+                </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="7" class="py-8 text-center text-kc-muted">
-                  {{ list.loading() ? 'Loading…' : 'No routes.' }}
+                <td colspan="6" class="py-14 text-center">
+                  @if (list.loading()) {
+                    <span class="text-kc-muted">Loading…</span>
+                  } @else {
+                    <span class="block font-medium text-kc-ink">No routes found</span>
+                    <span class="mt-1 block text-sm text-kc-muted">Search another place, or add the route.</span>
+                  }
                 </td>
               </tr>
             }
@@ -171,8 +266,11 @@ const COLS =
 export class RoutesComponent {
   private readonly db = inject(AdminDbService);
   private readonly toast = inject(ToastService);
+  protected readonly rs = rs;
+  protected readonly actives = ACTIVES;
   protected q = '';
   protected active = '';
+  protected readonly busy = signal<number | null>(null);
   protected readonly editId = signal<number | null>(null);
   protected e: Partial<Row> = {};
   protected readonly places = signal<Place[]>([]);
@@ -190,6 +288,13 @@ export class RoutesComponent {
     async (from, to) => toPage(await this.query(await this.db.db(), true).range(from, to)),
     50,
   );
+
+  protected readonly subtitle = computed(() => {
+    const n = this.list.total();
+    return n
+      ? `${n.toLocaleString('en-IN')} ${n === 1 ? 'route' : 'routes'} · switch one off to stop online bookings on it`
+      : '';
+  });
 
   constructor() {
     void this.list.load();
@@ -241,11 +346,13 @@ export class RoutesComponent {
   }
 
   protected async toggle(r: Row): Promise<void> {
+    this.busy.set(r.id);
     await this.toast.run(
       async () => ok(await (await this.db.db()).from('routes').update({ is_active: !r.is_active }).eq('id', r.id)),
       `${r.pickup} → ${r.drop} is ${r.is_active ? 'off' : 'on'}`,
     );
     await this.list.load();
+    this.busy.set(null);
   }
 
   protected async openNew(): Promise<void> {

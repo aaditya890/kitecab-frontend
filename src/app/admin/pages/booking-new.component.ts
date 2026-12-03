@@ -178,6 +178,10 @@ function to12h(v: string): string {
           </h2>
           <div class="mt-3 grid gap-3 sm:grid-cols-2">
             <label class="text-sm"
+              ><span class="kc-adm-label">Name *</span
+              ><input class="kc-adm-input w-full" name="name" [(ngModel)]="name"
+            /></label>
+            <label class="text-sm"
               ><span class="kc-adm-label">Mobile *</span>
               <input
                 class="kc-adm-input w-full"
@@ -193,10 +197,6 @@ function to12h(v: string): string {
                 >
               }
             </label>
-            <label class="text-sm"
-              ><span class="kc-adm-label">Name *</span
-              ><input class="kc-adm-input w-full" name="name" [(ngModel)]="name"
-            /></label>
             <label class="text-sm"
               ><span class="kc-adm-label">Email (for invoice)</span
               ><input class="kc-adm-input w-full" name="email" type="email" [(ngModel)]="email"
@@ -294,7 +294,7 @@ function to12h(v: string): string {
           </ul>
         }
         <button class="kc-adm-btn-primary mt-4 w-full !py-3" type="submit" [disabled]="saving()">
-          {{ saving() ? 'Saving…' : 'Create booking' }}
+          {{ sending() ? 'Sending WhatsApp…' : saving() ? 'Saving…' : 'Create booking' }}
         </button>
         <p class="mt-2 text-xs text-kc-muted">
           After saving you can send the payment link and booking details on WhatsApp from the booking page.
@@ -334,6 +334,7 @@ export class BookingNewComponent implements OnInit {
   protected readonly fareOverride = signal<number | null>(null);
   protected readonly advancePct = signal(20);
   protected readonly saving = signal(false);
+  protected readonly sending = signal(false);
   protected readonly tried = signal(false);
 
   protected readonly places = signal<string[]>([]);
@@ -491,6 +492,7 @@ export class BookingNewComponent implements OnInit {
   }
 
   protected async save(): Promise<void> {
+    if (this.saving()) return; // double click / Enter twice: one booking only
     this.tried.set(true);
     const missing = [...this.errors()];
     if (this.name.trim().length < 2) missing.push('Enter the customer name');
@@ -556,11 +558,47 @@ export class BookingNewComponent implements OnInit {
         .single();
       if (res.error) throw new Error(res.error.message);
       this.toast.ok(`Booking #${res.data.id} created`);
+      this.sending.set(true);
+      await this.notify(res.data.id, this.advance() > 0);
       await this.router.navigate(['/admin/bookings', res.data.id]);
     } catch (e) {
       this.toast.error(e);
     } finally {
       this.saving.set(false);
+      this.sending.set(false);
     }
+  }
+
+  /**
+   * Same as a website booking: the customer gets the booking WhatsApp with the pay link,
+   * the admins get the new-booking alert. Each success goes to the timeline, so the
+   * booking page shows what was already sent.
+   */
+  private async notify(id: number, withLink: boolean): Promise<void> {
+    const db = await this.db.db();
+    const send = async (action: 'new-payment-link' | 'admin-whatsapp' | 'customer-whatsapp', detail: string) => {
+      try {
+        const r = (await this.db.api('/admin/resend', { bookingId: id, action })) as {
+          ok?: boolean;
+          whatsappSent?: boolean;
+        };
+        const sent = action === 'new-payment-link' ? r?.whatsappSent !== false : r?.ok !== false;
+        if (!sent) throw new Error('WhatsApp not accepted');
+        await db
+          .from('activity_log')
+          .insert({ entity: 'booking', entity_id: String(id), action: 'whatsapp', detail, actor_id: this.db.userId() });
+        return true;
+      } catch {
+        this.toast.error(`${detail.replace(' sent', '')} could not be sent. Use the button on the booking page.`);
+        return false;
+      }
+    };
+    const jobs = [send('admin-whatsapp', 'Admin alert sent')];
+    // no advance to pay → booking details without the Pay button
+    jobs.push(
+      withLink ? send('new-payment-link', 'Payment link sent') : send('customer-whatsapp', 'Booking WhatsApp sent'),
+    );
+    const done = await Promise.all(jobs);
+    if (done.every(Boolean)) this.toast.ok('Customer and admins got the WhatsApp');
   }
 }
