@@ -74,7 +74,10 @@ import { LogoComponent } from '../shared/components/logo/logo.component';
               class="flex items-center gap-3 [overflow-wrap:anywhere] hover:text-kc-yellow"
             >
               <kc-icon name="mail" [size]="18" class="text-kc-yellow" />
-              {{ settings.contact().email }}
+              <!-- break the long address before the @, not in the middle of "gmail.com" -->
+              <span
+                >{{ settings.contact().email.split('@')[0] }}<wbr />@{{ settings.contact().email.split('@')[1] }}</span
+              >
             </a>
             <span class="flex items-start gap-3">
               <kc-icon name="mapPin" [size]="18" class="mt-0.5 text-kc-yellow" />

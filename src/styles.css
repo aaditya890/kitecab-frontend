@@ -115,6 +115,21 @@
   .kc-field[aria-invalid='true'] {
     @apply border-red-500 bg-red-50/40 focus:ring-red-500/10;
   }
+  /* filled field on the home booking card (Uber-style: grey box, white with a teal ring when focused) */
+  .kc-box {
+    @apply rounded-xl bg-[#eff3f2] ring-1 ring-[#d9e1df] transition-[background-color,box-shadow] duration-200 hover:ring-kc-muted/35 focus-within:bg-white focus-within:shadow-[0_6px_18px_-10px_rgba(7,88,105,0.45)] focus-within:ring-2 focus-within:ring-kc-teal;
+  }
+  .kc-box-error {
+    @apply bg-red-50/70 ring-red-400;
+  }
+  /* small label and text inside the booking card fields: a bit darker so they read well outdoors */
+  .kc-box label > span:first-child,
+  .kc-box .kc-box-label {
+    @apply text-kc-ink/60;
+  }
+  .kc-box input::placeholder {
+    @apply text-kc-muted/80;
+  }
   .kc-label {
     @apply mb-1.5 block text-[13px] font-medium tracking-wide text-kc-muted;
   }
@@ -284,5 +299,123 @@
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Animated road under the site header: two side-view taxis drive across, opposite ways. */
+@layer components {
+  .kc-road {
+    position: relative;
+    height: 26px;
+    overflow: hidden;
+    background: linear-gradient(180deg, #1e2a2d 0%, #172124 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 4%, #000 96%, transparent 100%);
+    transition:
+      height 0.3s ease,
+      opacity 0.3s ease;
+  }
+  .kc-road-hidden {
+    height: 0;
+    opacity: 0;
+  }
+  .kc-road-edge {
+    position: absolute;
+    inset-inline: 0;
+    height: 1px;
+    background: rgb(255 255 255 / 0.14);
+  }
+  .kc-road-edge-top {
+    top: 2px;
+  }
+  .kc-road-edge-bottom {
+    bottom: 2px;
+  }
+  /* lane marking: drifts slowly so the road feels alive even between taxis */
+  .kc-road-lane {
+    position: absolute;
+    inset-inline: 0;
+    top: 12.5px;
+    height: 1.5px;
+    background: repeating-linear-gradient(90deg, rgb(252 185 36 / 0.75) 0 14px, transparent 14px 34px);
+    animation: kc-lane 3s linear infinite;
+  }
+  .kc-road-car {
+    position: absolute;
+    left: 0;
+    display: block;
+    line-height: 0;
+    will-change: transform;
+  }
+  .kc-taxi {
+    display: block;
+    width: 46px;
+    height: 16px;
+    filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.45));
+  }
+  .kc-taxi-wheel {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: kc-wheel 0.5s linear infinite;
+  }
+  /* far lane: smaller and dimmer, drives right → left */
+  .kc-road-car-far {
+    top: 1px;
+    opacity: 0.7;
+    animation: kc-drive-left 24s linear infinite;
+    animation-delay: -9s;
+  }
+  .kc-road-car-far .kc-taxi {
+    width: 34px;
+    height: 12px;
+  }
+  /* the far taxi is mirrored to drive left; flip its "KC" back so it reads right */
+  .kc-road-car-far .kc-taxi-text {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scaleX(-1);
+  }
+  /* near lane: drives left → right */
+  .kc-road-car-near {
+    top: 10px;
+    animation: kc-drive-right 17s linear infinite;
+  }
+  @keyframes kc-drive-right {
+    from {
+      transform: translateX(-60px);
+    }
+    to {
+      transform: translateX(calc(100vw + 60px));
+    }
+  }
+  @keyframes kc-drive-left {
+    from {
+      transform: translateX(calc(100vw + 60px)) scaleX(-1);
+    }
+    to {
+      transform: translateX(-60px) scaleX(-1);
+    }
+  }
+  @keyframes kc-wheel {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes kc-lane {
+    to {
+      background-position: -34px 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .kc-road-lane,
+    .kc-taxi-wheel,
+    .kc-road-car {
+      animation: none;
+    }
+    .kc-road-car-near {
+      transform: translateX(24vw);
+    }
+    .kc-road-car-far {
+      transform: translateX(66vw) scaleX(-1);
+    }
   }
 }

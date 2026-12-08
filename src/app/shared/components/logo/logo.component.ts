@@ -69,7 +69,7 @@ export class LogoComponent {
   protected readonly clipId = `kc-logo-clip-${nextId++}`;
   protected readonly Math = Math;
   protected readonly textClass = computed(() => (this.tone() === 'onDark' ? 'text-white' : 'text-kc-ink'));
-  /** Gold on dark; teal on light (gold text on white is too faint to read). */
-  protected readonly cabClass = computed(() => (this.tone() === 'onDark' ? 'text-kc-yellow' : 'text-kc-teal'));
+  /** "Cab" is brand gold everywhere (owner's choice, same as the footer). */
+  protected readonly cabClass = computed(() => 'text-kc-yellow');
   protected readonly taglineClass = computed(() => (this.tone() === 'onDark' ? 'text-white/70' : 'text-kc-muted'));
 }

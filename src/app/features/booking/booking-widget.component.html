@@ -1,4 +1,4 @@
-<div class="rounded-3xl bg-white p-4 shadow-[0_30px_70px_-30px_rgba(0,0,0,0.65)] ring-1 ring-black/5 sm:p-6">
+<div class="rounded-3xl bg-white p-4 shadow-[0_28px_60px_-30px_rgba(7,88,105,0.55)] ring-1 ring-kc-line/80 sm:p-6">
   @switch (step()) {
     <!-- ================= 1. search ================= -->
     @case ('search') {
@@ -53,43 +53,34 @@
           }
         </div>
 
-        <!-- route card: pickup → drop (or package) -->
-        <div
-          class="relative rounded-2xl border bg-white transition-[border-color,box-shadow] duration-200 focus-within:border-kc-teal focus-within:ring-4 focus-within:ring-kc-teal/10"
-          [class]="
-            searchTried() && (errors()['pickup'] || errors()['drop'])
-              ? 'border-red-400'
-              : 'border-kc-line hover:border-kc-muted/40'
-          "
-        >
-          <kc-place-input
-            variant="row"
-            icon="pickup"
-            label="Pickup"
-            placeholder="Enter pickup city"
-            [options]="catalog.locations()"
-            [(value)]="pickup"
-            [padEnd]="type() !== 'local-rental'"
-            [invalid]="searchTried() && !!errors()['pickup']"
-          />
-
-          @if (type() !== 'local-rental') {
-            <!-- dotted line linking the two markers -->
-            <span
-              class="pointer-events-none absolute top-[34px] bottom-[34px] left-[25px] border-l-2 border-dotted border-kc-muted/35"
-              aria-hidden="true"
-            ></span>
-            <div class="mr-16 ml-12 border-t border-kc-line"></div>
+        <!-- route: pickup and drop as two separate fields, swap button between them -->
+        <div class="relative space-y-2">
+          <div class="kc-box" [class.kc-box-error]="searchTried() && !!errors()['pickup']">
             <kc-place-input
               variant="row"
-              icon="drop"
-              label="Drop"
-              [placeholder]="pickup() ? 'Where to?' : 'Enter drop city'"
-              [options]="dropOptions()"
-              [(value)]="drop"
-              [padEnd]="true"
-              [invalid]="searchTried() && !!errors()['drop']"
+              icon="pickup"
+              label="Pickup"
+              placeholder="Enter pickup city"
+              [options]="catalog.locations()"
+              [(value)]="pickup"
+              [padEnd]="type() !== 'local-rental'"
+              [invalid]="searchTried() && !!errors()['pickup']"
             />
+          </div>
+
+          @if (type() !== 'local-rental') {
+            <div class="kc-box" [class.kc-box-error]="searchTried() && !!errors()['drop']">
+              <kc-place-input
+                variant="row"
+                icon="drop"
+                label="Drop"
+                [placeholder]="pickup() ? 'Where to?' : 'Enter drop city'"
+                [options]="dropOptions()"
+                [(value)]="drop"
+                [padEnd]="true"
+                [invalid]="searchTried() && !!errors()['drop']"
+              />
+            </div>
             <button
               type="button"
               (click)="swap()"
@@ -117,17 +108,15 @@
           <p class="mt-1.5 text-[13px] text-red-700" role="alert">{{ errors()['pickup'] || errors()['drop'] }}</p>
         }
 
-        <div class="mt-3 grid grid-cols-2 gap-3">
+        <div class="mt-2 grid grid-cols-2 gap-2">
           @if (type() === 'local-rental') {
             <div class="col-span-2">
               <label
                 for="kc-rental"
-                class="relative block rounded-2xl border bg-white px-4 py-2.5 transition-[border-color,box-shadow] duration-200 focus-within:border-kc-teal focus-within:ring-4 focus-within:ring-kc-teal/10"
-                [class]="
-                  searchTried() && errors()['rental'] ? 'border-red-400' : 'border-kc-line hover:border-kc-muted/40'
-                "
+                class="kc-box relative block px-4 py-2.5"
+                [class.kc-box-error]="searchTried() && !!errors()['rental']"
               >
-                <span class="block text-[11px] font-semibold tracking-[0.08em] text-kc-muted uppercase">Package</span>
+                <span class="kc-box-label block text-[11px] font-semibold tracking-[0.08em] uppercase">Package</span>
                 <select
                   id="kc-rental"
                   [value]="rentalId()"
@@ -163,12 +152,10 @@
             <div>
               <label
                 for="kc-wait"
-                class="relative block rounded-2xl border bg-white px-4 py-2.5 transition-[border-color,box-shadow] duration-200 focus-within:border-kc-teal focus-within:ring-4 focus-within:ring-kc-teal/10"
-                [class]="
-                  searchTried() && errors()['waiting'] ? 'border-red-400' : 'border-kc-line hover:border-kc-muted/40'
-                "
+                class="kc-box relative block px-4 py-2.5"
+                [class.kc-box-error]="searchTried() && !!errors()['waiting']"
               >
-                <span class="block text-[11px] font-semibold tracking-[0.08em] text-kc-muted uppercase"
+                <span class="kc-box-label block text-[11px] font-semibold tracking-[0.08em] uppercase"
                   >Waiting time</span
                 >
                 <select
@@ -203,10 +190,10 @@
             <div>
               <label
                 for="kc-km"
-                class="block rounded-2xl border bg-white px-4 py-2.5 transition-[border-color,box-shadow] duration-200 focus-within:border-kc-teal focus-within:ring-4 focus-within:ring-kc-teal/10"
-                [class]="searchTried() && errors()['km'] ? 'border-red-400' : 'border-kc-line hover:border-kc-muted/40'"
+                class="kc-box block px-4 py-2.5"
+                [class.kc-box-error]="searchTried() && !!errors()['km']"
               >
-                <span class="block text-[11px] font-semibold tracking-[0.08em] text-kc-muted uppercase"
+                <span class="kc-box-label block text-[11px] font-semibold tracking-[0.08em] uppercase"
                   >Km (both ways)</span
                 >
                 <input
@@ -230,10 +217,8 @@
           <!-- mobile -->
           <div class="col-span-2">
             <div
-              class="flex items-center gap-3 rounded-2xl border bg-white px-4 py-2.5 transition-[border-color,box-shadow] duration-200 focus-within:border-kc-teal focus-within:ring-4 focus-within:ring-kc-teal/10"
-              [class]="
-                searchTried() && errors()['mobile'] ? 'border-red-400' : 'border-kc-line hover:border-kc-muted/40'
-              "
+              class="kc-box flex items-center gap-3 px-4 py-2.5"
+              [class.kc-box-error]="searchTried() && !!errors()['mobile']"
             >
               <span class="grid w-5 shrink-0 place-items-center text-kc-teal" aria-hidden="true">
                 <svg
@@ -250,11 +235,12 @@
                 </svg>
               </span>
               <span class="min-w-0 flex-1">
-                <label for="kc-mobile" class="block text-[11px] font-semibold tracking-[0.08em] text-kc-muted uppercase"
+                <label for="kc-mobile" class="kc-box-label block text-[11px] font-semibold tracking-[0.08em] uppercase"
                   >Mobile number</label
                 >
                 <span class="flex items-center gap-2">
-                  <span class="text-[17px] font-medium text-kc-muted">+91</span>
+                  <span class="text-[17px] font-semibold text-kc-ink">+91</span>
+                  <span class="h-5 w-px bg-kc-muted/30" aria-hidden="true"></span>
                   <input
                     id="kc-mobile"
                     type="tel"
@@ -290,8 +276,7 @@
         @if (catalog.failed()) {
           <p role="alert" class="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
             Couldn’t load fares. Check your connection, or call
-            <a class="font-semibold underline" [href]="settings.telHref()">{{ settings.contact().phoneDisplay }}</a
-            >.
+            <a class="font-semibold underline" [href]="settings.telHref()">{{ settings.contact().phoneDisplay }}</a>.
           </p>
         }
 

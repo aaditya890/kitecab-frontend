@@ -22,9 +22,11 @@ let nextId = 0;
             }
           </span>
           <span class="min-w-0 flex-1">
-            <label [for]="id" class="block text-[11px] font-semibold tracking-[0.08em] text-kc-muted uppercase">{{
-              label()
-            }}</label>
+            <label
+              [for]="id"
+              class="kc-box-label block text-[11px] font-semibold tracking-[0.08em] text-kc-muted uppercase"
+              >{{ label() }}</label
+            >
             <input
               [id]="id"
               type="text"

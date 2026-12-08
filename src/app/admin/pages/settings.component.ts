@@ -121,7 +121,7 @@ interface Business {
           <div class="grid gap-3 p-5 sm:grid-cols-2">
             <label
               ><span class="kc-adm-label">Phone / WhatsApp</span
-              ><input class="kc-adm-input w-full" [(ngModel)]="phone" placeholder="+919009611602"
+              ><input class="kc-adm-input w-full" [(ngModel)]="phone" placeholder="+916263676216"
             /></label>
             <label
               ><span class="kc-adm-label">Email</span

@@ -15,9 +15,9 @@ export const SITE = {
   locale: 'en_IN',
 
   contact: {
-    phone: '+919009611602',
-    phoneDisplay: '+91 90096 11602',
-    whatsapp: '919009611602',
+    phone: '+916263676216',
+    phoneDisplay: '+91 62636 76216',
+    whatsapp: '916263676216',
     email: 'kitecabtaxiservice@gmail.com',
     address: {
       line: 'Kandul Road, Sejbahar, Kamal Vihar',

@@ -4,19 +4,20 @@ import { RouterLink } from '@angular/router';
 import { SITE } from '../../core/config/site.config';
 import { FaqItem, faqPage, graph, localBusiness, website } from '../../core/seo/schema';
 import { SeoService } from '../../core/services/seo.service';
-import { inr, lowestFare, rentalDisplay } from '../../core/utils/fare';
+import { inr, rentalDisplay } from '../../core/utils/fare';
 import { cityPath, HUBS } from '../../data/places';
-import { placeStats, POPULAR_ROUTES, ROUTE_PAGE_COUNT } from '../../data/popular-routes';
+import { CHEAPEST_FARE, placeStats, POPULAR_ROUTES, ROUTE_PAGE_COUNT } from '../../data/popular-routes';
 import { RENTALS } from '../../data/services';
 import { TOWNS } from '../../data/towns';
 import { BookingWidgetComponent } from '../booking/booking-widget.component';
 import { CtaBandComponent } from '../../shared/components/cta-band.component';
 import { FaqComponent } from '../../shared/components/faq.component';
+import { IconComponent, IconName } from '../../shared/components/icon/icon.component';
 import { RouteLinksComponent } from '../../shared/components/route-links.component';
 
 @Component({
   selector: 'kc-home',
-  imports: [RouterLink, BookingWidgetComponent, CtaBandComponent, FaqComponent, RouteLinksComponent],
+  imports: [RouterLink, BookingWidgetComponent, CtaBandComponent, FaqComponent, IconComponent, RouteLinksComponent],
   templateUrl: './home.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -50,11 +51,105 @@ export class HomeComponent {
     'Call or WhatsApp 24×7',
   ];
   protected readonly firstRental = RENTALS[0];
-  protected readonly rentalText = RENTALS[0] ? `${rentalDisplay(RENTALS[0])} from ${inr(RENTALS[0].hatchback)}` : '';
-  protected readonly lowest = Math.min(...POPULAR_ROUTES.map((r) => lowestFare(r.fares)));
+  protected readonly townCount = TOWNS.length;
 
-  /** City cards with the cheapest route from each city. */
-  protected readonly cities = HUBS.map((h) => ({ ...h, from: placeStats(h.key)?.from ?? null }));
+  /** Small facts under the hero (all from our own data, nothing made up). */
+  protected readonly stats = [
+    { value: `${this.routeCount}+`, label: 'taxi routes' },
+    { value: `${TOWNS.length}+`, label: 'towns covered' },
+    { value: '24×7', label: 'call & WhatsApp' },
+    { value: `${SITE.fares.advancePercent}%`, label: 'advance only' },
+  ];
+
+  protected readonly rentalText = RENTALS[0] ? `${rentalDisplay(RENTALS[0])} from ${inr(RENTALS[0].hatchback)}` : '';
+  /** Cheapest one way fare on the whole site (same number the route pages use). */
+  protected readonly lowest = CHEAPEST_FARE;
+
+  /** City cards with the cheapest route and the number of routes from each city. */
+  protected readonly cities = HUBS.map((h) => {
+    const st = placeStats(h.key);
+    return { ...h, from: st?.from ?? null, routes: st?.routes ?? 0 };
+  });
+
+  private readonly airportFrom = placeStats('Raipur Airport')?.from ?? null;
+
+  protected readonly services: { icon: IconName; title: string; link: string; text: string; from: string | null }[] = [
+    {
+      icon: 'route',
+      title: 'One way taxi',
+      link: '/one-way-taxi',
+      text: 'City to city drops. Pay only for your drop, never the car’s return.',
+      from: inr(this.lowest),
+    },
+    {
+      icon: 'repeat',
+      title: 'Round trip cab',
+      link: '/round-trip-cab',
+      text: 'The car waits for you — a few hours or up to three days — and brings you home.',
+      from: null,
+    },
+    {
+      icon: 'plane',
+      title: 'Raipur Airport taxi',
+      link: '/raipur-airport-taxi',
+      text: 'Pickup and drop at Swami Vivekananda Airport for Raipur, Bhilai, Durg, Bilaspur and Korba.',
+      from: this.airportFrom ? inr(this.airportFrom) : null,
+    },
+    {
+      icon: 'clock',
+      title: 'Local rental',
+      link: '/local-taxi-rental',
+      text: 'A cab with driver by the hour for city work, shopping or meetings.',
+      from: RENTALS[0] ? inr(RENTALS[0].hatchback) : null,
+    },
+  ];
+
+  protected readonly cars = [
+    {
+      name: 'Hatchback',
+      seats: SITE.fares.seats.Hatchback,
+      bags: '2 small bags',
+      text: 'The lowest fare — ideal for one or two people, airport drops and city rentals.',
+      popular: false,
+    },
+    {
+      name: 'Sedan',
+      seats: SITE.fares.seats.Sedan,
+      bags: '3 bags',
+      text: 'More legroom and boot space for longer trips like Raipur to Bilaspur, Raigarh or Jagdalpur.',
+      popular: true,
+    },
+    {
+      name: 'SUV',
+      seats: SITE.fares.seats.SUV,
+      bags: '4+ bags',
+      text: 'For families and groups, weddings and long drives with lots of luggage.',
+      popular: false,
+    },
+  ];
+
+  protected readonly reasons: { icon: IconName; title: string; text: string }[] = [
+    {
+      icon: 'rupee',
+      title: 'Fixed fare, shown first',
+      text: 'See the price for every car before you book. No surge, no surprises.',
+    },
+    {
+      icon: 'route',
+      title: 'No return fare',
+      text: 'On one way trips you pay only for your drop, not for the empty drive back.',
+    },
+    {
+      icon: 'users',
+      title: 'Local drivers',
+      text: 'Our drivers know Chhattisgarh’s highways, stations and airport pickup points.',
+    },
+    {
+      icon: 'headset',
+      title: 'Real people, 24×7',
+      text: 'Call or WhatsApp us any time — early flights and late trains included.',
+    },
+  ];
 
   protected readonly faqs: FaqItem[] = [
     {

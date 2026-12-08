@@ -21,9 +21,9 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
         <a
           [href]="settings.telHref()"
           (click)="analytics.event('click_call', { location: 'contact' })"
-          class="flex items-center gap-4 rounded-2xl border border-kc-line bg-white p-5 hover:border-kc-teal"
+          class="flex min-w-0 items-center gap-4 rounded-2xl border border-kc-line bg-white p-5 hover:border-kc-teal"
         >
-          <span class="inline-flex size-12 items-center justify-center rounded-xl bg-kc-teal text-white"
+          <span class="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-kc-teal text-white"
             ><kc-icon name="phone"
           /></span>
           <span
@@ -36,9 +36,9 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
           target="_blank"
           rel="noopener"
           (click)="analytics.event('click_whatsapp', { location: 'contact' })"
-          class="flex items-center gap-4 rounded-2xl border border-kc-line bg-white p-5 hover:border-kc-teal"
+          class="flex min-w-0 items-center gap-4 rounded-2xl border border-kc-line bg-white p-5 hover:border-kc-teal"
         >
-          <span class="inline-flex size-12 items-center justify-center rounded-xl bg-[#15773a] text-white"
+          <span class="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#15773a] text-white"
             ><kc-icon name="whatsapp"
           /></span>
           <span
@@ -48,21 +48,23 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
         </a>
         <a
           [href]="settings.mailHref()"
-          class="flex items-center gap-4 rounded-2xl border border-kc-line bg-white p-5 hover:border-kc-teal"
+          class="flex min-w-0 items-center gap-4 rounded-2xl border border-kc-line bg-white p-5 hover:border-kc-teal"
         >
-          <span class="inline-flex size-12 items-center justify-center rounded-xl bg-kc-yellow text-kc-night"
+          <span class="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-kc-yellow text-kc-night"
             ><kc-icon name="mail"
           /></span>
           <span class="min-w-0"
             ><span class="block text-sm text-kc-muted">Email</span
-            ><span class="block truncate text-lg font-semibold">{{ settings.contact().email }}</span></span
+            ><span class="block text-lg font-semibold break-words"
+              >{{ settings.contact().email.split('@')[0] }}<wbr />@{{ settings.contact().email.split('@')[1] }}</span
+            ></span
           >
         </a>
         <a
           [href]="mapUrl"
           target="_blank"
           rel="noopener"
-          class="flex items-center gap-4 rounded-2xl border border-kc-line bg-white p-5 hover:border-kc-teal"
+          class="flex min-w-0 items-center gap-4 rounded-2xl border border-kc-line bg-white p-5 hover:border-kc-teal"
         >
           <span class="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-kc-surface text-kc-teal"
             ><kc-icon name="mapPin"

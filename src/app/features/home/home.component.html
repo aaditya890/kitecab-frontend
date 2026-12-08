@@ -1,121 +1,165 @@
-<!-- Hero + booking: on phones the form is in the first screen (headline → form → trust → text). -->
-<section
-  class="relative overflow-hidden bg-kc-night text-white"
-  style="
-    background-image:
-      radial-gradient(520px circle at 100% 0%, rgb(7 88 105 / 0.55), transparent 70%),
-      radial-gradient(420px circle at 0% 100%, rgb(252 185 36 / 0.1), transparent 70%);
-  "
->
+<!-- Hero + booking. Phones: headline → form → our numbers, all inside the first screen area.
+     Desktop: text on the left, form on the right. -->
+<section id="hero" class="relative overflow-hidden bg-linear-to-b from-[#e6f1f2] via-[#f2f7f7] to-kc-surface">
+  <!-- soft colour blobs, decoration only -->
+  <div class="pointer-events-none absolute inset-0" aria-hidden="true">
+    <div class="absolute -top-40 -right-32 size-[30rem] rounded-full bg-kc-teal/[0.12] blur-3xl"></div>
+    <div class="absolute -bottom-40 -left-24 size-[26rem] rounded-full bg-kc-yellow/[0.14] blur-3xl"></div>
+  </div>
+
   <div
-    class="relative mx-auto grid max-w-6xl gap-x-12 gap-y-5 px-4 pt-5 pb-8 lg:grid-cols-[1fr_470px] lg:grid-rows-[auto_auto_1fr] lg:py-16"
+    class="relative mx-auto grid max-w-6xl gap-x-14 gap-y-3 px-4 pt-2.5 pb-8 sm:gap-y-5 sm:pt-10 lg:grid-cols-[1fr_460px] lg:grid-rows-[auto_1fr] lg:pt-16 lg:pb-20"
   >
     <!-- 1. headline -->
-    <div class="lg:col-start-1 lg:row-start-1">
-      <p class="hidden items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-kc-yellow sm:inline-flex">
-        Raipur · Bilaspur · Durg · Bhilai · Korba · Raigarh · Nagpur
+    <div class="lg:col-start-1 lg:row-start-1 lg:self-end">
+      <p
+        class="inline-flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-kc-teal ring-1 ring-kc-teal/15 sm:text-sm"
+      >
+        <span class="relative flex size-2" aria-hidden="true">
+          <span class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60"></span>
+          <span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span>
+        </span>
+        Booking open 24×7 · Raipur based
       </p>
-      <h1 class="text-[1.7rem] leading-tight font-bold sm:mt-5 sm:text-5xl">
-        Taxi service in <span class="text-kc-yellow">Chhattisgarh</span>
+      <h1
+        class="mt-1.5 text-[1.85rem] leading-[1.08] font-bold tracking-tight text-kc-ink sm:mt-5 sm:text-5xl lg:text-[3.5rem]"
+      >
+        Taxi service in
+        <span class="relative whitespace-nowrap text-kc-teal">
+          Chhattisgarh
+          <svg
+            class="absolute -bottom-1.5 left-0 h-2.5 w-full text-kc-yellow sm:-bottom-2 sm:h-3"
+            viewBox="0 0 200 12"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path d="M2 9C50 3 150 3 198 9" stroke="currentColor" stroke-width="5" fill="none" stroke-linecap="round" />
+          </svg>
+        </span>
       </h1>
-      <p class="mt-1.5 text-sm text-white/75 sm:mt-3 sm:text-lg">
-        One way, round trip, airport and rental cabs — see the fare instantly.
+      <p class="mt-2.5 max-w-lg text-[15px] leading-normal text-kc-muted sm:mt-6 sm:text-lg sm:leading-relaxed">
+        <span class="sm:hidden"
+          >Fixed-fare outstation, airport and rental cabs across Chhattisgarh &amp; Nagpur.</span
+        >
+        <span class="hidden sm:inline"
+          >Fixed-fare one way, round trip, airport and rental cabs from Raipur, Bilaspur, Durg, Bhilai and every town in
+          the state — and to Nagpur.</span
+        >
       </p>
     </div>
 
     <!-- 2. booking form (right column on desktop) -->
-    <div id="book" class="scroll-mt-24 text-kc-ink lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-center">
+    <div id="book" class="scroll-mt-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
       <kc-booking-widget />
     </div>
 
-    <!-- 3. trust points -->
-    <ul
-      class="grid grid-cols-2 gap-x-3 gap-y-2.5 text-sm lg:col-start-1 lg:row-start-2 lg:mt-2 lg:max-w-xl lg:text-base"
-    >
-      @for (t of trust; track t) {
-        <li class="flex items-start gap-2">
-          <span
-            class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-kc-yellow text-xs font-bold text-kc-night"
-            aria-hidden="true"
-            >✓</span
-          >
-          {{ t }}
-        </li>
-      }
-    </ul>
-
-    <!-- 4. longer text (for people and Google) -->
-    <p class="max-w-xl text-base leading-relaxed text-white/75 lg:col-start-1 lg:row-start-3 lg:text-lg">
-      One way, round trip, airport and local rental cabs across every city of Chhattisgarh and to Nagpur. See the fare
-      for Hatchback, Sedan and SUV before you book — pay only for your drop on one way trips, and just {{ advance }}%
-      advance online to confirm.
-    </p>
+    <!-- 3. why book + our numbers -->
+    <div class="lg:col-start-1 lg:row-start-2 lg:self-start">
+      <ul class="hidden max-w-lg grid-cols-2 gap-x-6 gap-y-3 text-[15px] text-kc-ink lg:grid">
+        @for (t of trust; track t) {
+          <li class="flex items-center gap-2.5">
+            <span class="grid size-6 shrink-0 place-items-center rounded-full bg-kc-teal text-white" aria-hidden="true"
+              ><kc-icon name="check" [size]="14"
+            /></span>
+            {{ t }}
+          </li>
+        }
+      </ul>
+      <dl
+        class="grid grid-cols-4 divide-x divide-kc-line rounded-2xl bg-white/80 py-3 text-center ring-1 ring-kc-line backdrop-blur lg:mt-8 lg:max-w-lg lg:py-4"
+      >
+        @for (s of stats; track s.label) {
+          <div class="px-1">
+            <dt class="sr-only">{{ s.label }}</dt>
+            <dd>
+              <span class="block text-lg font-bold text-kc-ink sm:text-2xl">{{ s.value }}</span>
+              <span class="block text-[11px] leading-tight text-kc-muted sm:text-xs">{{ s.label }}</span>
+            </dd>
+          </div>
+        }
+      </dl>
+    </div>
   </div>
 </section>
 
-<div class="mx-auto max-w-6xl space-y-14 px-4 py-10 sm:space-y-20 sm:py-14">
-  <!-- How it works -->
-  <section aria-labelledby="how-h">
-    <h2 id="how-h" class="text-2xl font-semibold sm:text-3xl">Book a cab in 3 steps</h2>
-    <ol class="mt-5 grid gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-5">
+<!-- How it works -->
+<section aria-labelledby="how-h" class="bg-white">
+  <div class="mx-auto max-w-6xl px-4 py-12 sm:py-16">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="text-sm font-semibold tracking-wide text-kc-teal uppercase">How it works</p>
+        <h2 id="how-h" class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Book a cab in 3 steps</h2>
+      </div>
+      <a
+        href="#book"
+        class="hidden h-11 items-center gap-2 rounded-xl bg-kc-yellow px-5 font-bold text-kc-night transition hover:bg-kc-yellow-dark sm:inline-flex"
+        >Check your fare <kc-icon name="arrowRight" [size]="18"
+      /></a>
+    </div>
+    <ol class="relative mt-6 grid gap-3 sm:mt-10 sm:grid-cols-3 sm:gap-6">
+      <!-- dotted line joining the steps on desktop -->
+      <span
+        class="pointer-events-none absolute top-6 right-[16%] left-[16%] hidden border-t-2 border-dashed border-kc-line sm:block"
+        aria-hidden="true"
+      ></span>
       @for (s of steps; track s.title; let i = $index) {
-        <li class="flex gap-4 rounded-2xl border border-kc-line bg-white p-4 sm:block sm:p-6">
+        <li class="relative flex gap-4 rounded-2xl bg-kc-surface p-4 sm:block sm:bg-transparent sm:p-0 sm:text-center">
           <span
-            class="grid size-9 shrink-0 place-items-center rounded-full bg-kc-teal font-bold text-white sm:size-10 sm:text-lg"
+            class="relative grid size-10 shrink-0 place-items-center rounded-full bg-kc-teal font-bold text-white ring-8 ring-white sm:mx-auto sm:size-12 sm:text-lg"
             aria-hidden="true"
             >{{ i + 1 }}</span
           >
           <div>
             <h3 class="font-semibold sm:mt-4 sm:text-lg">{{ s.title }}</h3>
-            <p class="mt-1 text-sm leading-relaxed text-kc-muted sm:mt-2">{{ s.text }}</p>
+            <p class="mt-1 text-sm leading-relaxed text-kc-muted sm:mx-auto sm:mt-2 sm:max-w-72">{{ s.text }}</p>
           </div>
         </li>
       }
     </ol>
     <a
       href="#book"
-      class="mt-5 flex h-12 w-full justify-center sm:mt-6 sm:inline-flex sm:w-auto items-center rounded-xl bg-kc-yellow px-6 font-bold text-kc-night hover:bg-kc-yellow-dark"
-      >Check your fare</a
-    >
-  </section>
+      class="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-kc-yellow px-6 font-bold text-kc-night hover:bg-kc-yellow-dark sm:hidden"
+      >Check your fare <kc-icon name="arrowRight" [size]="18"
+    /></a>
+  </div>
+</section>
 
+<div class="mx-auto max-w-6xl space-y-16 px-4 py-12 sm:space-y-24 sm:py-20">
   <!-- Services -->
   <section aria-labelledby="services-h">
-    <h2 id="services-h" class="text-2xl font-semibold sm:text-3xl">Cab services across Chhattisgarh</h2>
+    <p class="text-sm font-semibold tracking-wide text-kc-teal uppercase">Our services</p>
+    <h2 id="services-h" class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+      Cab services across Chhattisgarh
+    </h2>
     <p class="mt-2 max-w-2xl text-kc-muted">Whatever the trip, the fare is fixed before you travel.</p>
-    <ul class="mt-5 grid grid-cols-2 gap-3 sm:mt-8 sm:gap-5 lg:grid-cols-4">
-      <li class="rounded-2xl border border-kc-line bg-white p-4 sm:p-6">
-        <h3 class="font-semibold sm:text-lg">
-          <a routerLink="/one-way-taxi" class="hover:text-kc-teal">One way taxi</a>
-        </h3>
-        <p class="mt-1.5 text-[13px] leading-snug text-kc-muted sm:mt-2 sm:text-sm sm:leading-relaxed">
-          City to city drops from {{ inr(lowest) }}. Pay only for your drop, never the car’s return.
-        </p>
-      </li>
-      <li class="rounded-2xl border border-kc-line bg-white p-4 sm:p-6">
-        <h3 class="font-semibold sm:text-lg">
-          <a routerLink="/round-trip-cab" class="hover:text-kc-teal">Round trip cab</a>
-        </h3>
-        <p class="mt-1.5 text-[13px] leading-snug text-kc-muted sm:mt-2 sm:text-sm sm:leading-relaxed">
-          The car waits for you — a few hours or up to three days — and brings you home.
-        </p>
-      </li>
-      <li class="rounded-2xl border border-kc-line bg-white p-4 sm:p-6">
-        <h3 class="font-semibold sm:text-lg">
-          <a routerLink="/raipur-airport-taxi" class="hover:text-kc-teal">Raipur Airport taxi</a>
-        </h3>
-        <p class="mt-1.5 text-[13px] leading-snug text-kc-muted sm:mt-2 sm:text-sm sm:leading-relaxed">
-          Pickup and drop at Swami Vivekananda Airport for Raipur, Bhilai, Durg, Bilaspur and Korba.
-        </p>
-      </li>
-      <li class="rounded-2xl border border-kc-line bg-white p-4 sm:p-6">
-        <h3 class="font-semibold sm:text-lg">
-          <a routerLink="/local-taxi-rental" class="hover:text-kc-teal">Local rental</a>
-        </h3>
-        <p class="mt-1.5 text-[13px] leading-snug text-kc-muted sm:mt-2 sm:text-sm sm:leading-relaxed">
-          A cab with driver by the hour — {{ rentalText }}.
-        </p>
-      </li>
+    <ul class="mt-6 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-5 lg:grid-cols-4">
+      @for (s of services; track s.link) {
+        <li
+          class="group relative flex flex-col rounded-2xl border border-kc-line bg-white p-4 transition duration-200 hover:-translate-y-0.5 hover:border-kc-teal/40 hover:shadow-[0_18px_40px_-24px_rgba(7,88,105,0.45)] sm:p-6"
+        >
+          <span
+            class="grid size-10 place-items-center rounded-xl bg-kc-teal/[0.08] text-kc-teal transition group-hover:bg-kc-teal group-hover:text-white sm:size-12"
+            aria-hidden="true"
+            ><kc-icon [name]="s.icon" [size]="22"
+          /></span>
+          <h3 class="mt-4 font-semibold sm:text-lg">
+            <a [routerLink]="s.link" class="after:absolute after:inset-0 after:rounded-2xl">{{ s.title }}</a>
+          </h3>
+          <p class="mt-1.5 flex-1 text-[13px] leading-snug text-kc-muted sm:mt-2 sm:text-sm sm:leading-relaxed">
+            {{ s.text }}
+          </p>
+          <p class="mt-4 flex items-center justify-between gap-2 text-sm">
+            @if (s.from) {
+              <span class="text-kc-muted"
+                >from <b class="text-kc-ink">{{ s.from }}</b></span
+              >
+            } @else {
+              <span class="text-kc-muted">Instant fare</span>
+            }
+            <kc-icon name="arrowRight" [size]="18" class="text-kc-teal transition group-hover:translate-x-0.5" />
+          </p>
+        </li>
+      }
     </ul>
   </section>
 
@@ -123,94 +167,152 @@
   <section aria-labelledby="routes-h">
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h2 id="routes-h" class="text-2xl font-semibold sm:text-3xl">Popular taxi routes</h2>
+        <p class="text-sm font-semibold tracking-wide text-kc-teal uppercase">Popular routes</p>
+        <h2 id="routes-h" class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Popular taxi routes</h2>
         <p class="mt-2 text-kc-muted">Our most booked one way trips and their starting fares.</p>
       </div>
-      <a routerLink="/taxi-routes" class="font-medium text-kc-teal hover:underline">All routes →</a>
+      <a routerLink="/taxi-routes" class="inline-flex items-center gap-1.5 font-medium text-kc-teal hover:underline"
+        >All {{ routeCount }} routes <kc-icon name="arrowRight" [size]="16"
+      /></a>
     </div>
-    <div class="mt-5 sm:mt-8"><kc-route-links [routes]="popular" /></div>
+    <div class="mt-6 sm:mt-10"><kc-route-links [routes]="popular" /></div>
   </section>
 
   <!-- Cities -->
   <section aria-labelledby="cities-h">
-    <h2 id="cities-h" class="text-2xl font-semibold sm:text-3xl">Taxi service in your city</h2>
-    <ul class="mt-5 grid grid-cols-2 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+    <p class="text-sm font-semibold tracking-wide text-kc-teal uppercase">Cities</p>
+    <h2 id="cities-h" class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Taxi service in your city</h2>
+    <p class="mt-2 max-w-2xl text-kc-muted">
+      Local cabs and outstation trips from every big city of Chhattisgarh, plus Nagpur.
+    </p>
+    <ul class="mt-6 grid grid-cols-2 gap-3 sm:mt-10 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
       @for (c of cities; track c.slug) {
         <li>
           <a
             [routerLink]="cityPath(c.slug)"
-            class="block h-full rounded-2xl border border-kc-line bg-white p-5 hover:border-kc-teal"
+            class="group flex h-full items-start gap-3 rounded-2xl border border-kc-line bg-white p-4 transition hover:border-kc-teal/40 hover:shadow-[0_18px_40px_-24px_rgba(7,88,105,0.45)] sm:p-5"
           >
-            <span class="block text-lg font-semibold">{{ c.name }}</span>
-            @if (c.from) {
-              <span class="mt-3 block text-sm"
-                >Cabs from <b class="text-kc-teal">{{ inr(c.from) }}</b></span
-              >
-            }
+            <span
+              class="mt-0.5 hidden size-9 shrink-0 place-items-center rounded-lg bg-kc-yellow/15 text-kc-yellow-dark sm:grid"
+              aria-hidden="true"
+              ><kc-icon name="mapPin" [size]="18"
+            /></span>
+            <span class="min-w-0 flex-1">
+              <span class="flex items-center justify-between gap-2">
+                <span class="leading-tight font-semibold sm:text-lg">{{ c.name }}</span>
+                <kc-icon
+                  name="chevronRight"
+                  [size]="18"
+                  class="text-kc-muted transition group-hover:translate-x-0.5 group-hover:text-kc-teal"
+                />
+              </span>
+              @if (c.from) {
+                <span class="mt-1 block text-sm text-kc-muted"
+                  >Cabs from <b class="text-kc-teal">{{ inr(c.from) }}</b></span
+                >
+              }
+              @if (c.routes) {
+                <span class="mt-0.5 block text-xs text-kc-muted">{{ c.routes }} routes</span>
+              }
+            </span>
           </a>
         </li>
       }
     </ul>
-    <h3 class="mt-8 text-sm font-semibold tracking-wide text-kc-muted uppercase">More towns</h3>
-    <ul class="mt-3 flex flex-wrap gap-2">
-      @for (t of towns; track t.slug) {
+
+    <div class="mt-8 rounded-2xl border border-kc-line bg-white p-4 sm:p-6">
+      <h3 class="text-sm font-semibold tracking-wide text-kc-muted uppercase">
+        More towns · {{ townCount }}+ places served
+      </h3>
+      <ul class="mt-3 flex flex-wrap gap-2">
+        @for (t of towns; track t.slug) {
+          <li>
+            <a
+              [routerLink]="cityPath(t.slug)"
+              class="inline-block rounded-full border border-kc-line bg-kc-surface/60 px-3 py-1.5 text-sm transition-colors hover:border-kc-teal hover:bg-white hover:text-kc-teal"
+              >{{ t.name }}</a
+            >
+          </li>
+        }
         <li>
           <a
-            [routerLink]="cityPath(t.slug)"
-            class="inline-block rounded-full border border-kc-line bg-white px-3 py-1.5 text-sm transition-colors hover:border-kc-teal hover:text-kc-teal"
-            >{{ t.name }}</a
-          >
+            routerLink="/taxi-routes"
+            class="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-kc-teal hover:underline"
+            >All {{ routeCount }} routes <kc-icon name="arrowRight" [size]="14"
+          /></a>
         </li>
-      }
-      <li>
-        <a routerLink="/taxi-routes" class="inline-block px-3 py-1.5 text-sm font-medium text-kc-teal hover:underline"
-          >All {{ routeCount }} routes →</a
-        >
-      </li>
-    </ul>
+      </ul>
+    </div>
   </section>
 
   <!-- Cars -->
   <section aria-labelledby="cars-h">
-    <h2 id="cars-h" class="text-2xl font-semibold sm:text-3xl">Choose your car</h2>
-    <ul class="mt-5 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-5">
-      <li class="rounded-2xl border border-kc-line bg-white p-3 sm:p-6">
-        <h3 class="font-semibold sm:text-lg">Hatchback</h3>
-        <p class="text-xs text-kc-muted sm:text-sm">Up to {{ seats.Hatchback }} passengers</p>
-        <p class="mt-3 hidden text-sm leading-relaxed sm:block">
-          The lowest fare — ideal for one or two people with light bags, airport drops and city rentals.
-        </p>
-      </li>
-      <li class="rounded-2xl border-2 border-kc-yellow bg-white p-3 sm:p-6">
-        <h3 class="font-semibold sm:text-lg">Sedan</h3>
-        <p class="text-xs text-kc-muted sm:text-sm">Up to {{ seats.Sedan }} passengers</p>
-        <p class="mt-3 hidden text-sm leading-relaxed sm:block">
-          More legroom and boot space for longer trips like Raipur to Bilaspur, Raigarh or Jagdalpur.
-        </p>
-      </li>
-      <li class="rounded-2xl border border-kc-line bg-white p-3 sm:p-6">
-        <h3 class="font-semibold sm:text-lg">SUV</h3>
-        <p class="text-xs text-kc-muted sm:text-sm">Up to {{ seats.SUV }} passengers</p>
-        <p class="mt-3 hidden text-sm leading-relaxed sm:block">
-          For families and groups, weddings and long drives with lots of luggage.
-        </p>
-      </li>
+    <p class="text-sm font-semibold tracking-wide text-kc-teal uppercase">Fleet</p>
+    <h2 id="cars-h" class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Choose your car</h2>
+    <p class="mt-2 max-w-2xl text-kc-muted">
+      Pick the car that fits your group and luggage — the fare for each is shown before you book.
+    </p>
+    <ul class="mt-6 grid grid-cols-3 gap-2 sm:mt-10 sm:gap-5">
+      @for (c of cars; track c.name) {
+        <li
+          class="relative rounded-2xl bg-white p-3 sm:p-6"
+          [class]="
+            c.popular
+              ? 'border-2 border-kc-yellow shadow-[0_18px_40px_-26px_rgba(234,168,19,0.9)]'
+              : 'border border-kc-line'
+          "
+        >
+          @if (c.popular) {
+            <span
+              class="absolute -top-2.5 left-3 rounded-full bg-kc-yellow px-2 py-0.5 text-[10px] font-bold text-kc-night sm:left-6 sm:text-xs"
+              >Most booked</span
+            >
+          }
+          <span
+            class="grid size-9 place-items-center rounded-xl bg-kc-surface text-kc-ink sm:size-12"
+            aria-hidden="true"
+            ><kc-icon name="car" [size]="24"
+          /></span>
+          <h3 class="mt-3 font-semibold sm:mt-4 sm:text-lg">{{ c.name }}</h3>
+          <p class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-kc-muted sm:text-sm">
+            <span class="inline-flex items-center gap-1"><kc-icon name="users" [size]="14" /> {{ c.seats }} seats</span>
+            <span class="hidden items-center gap-1 sm:inline-flex"
+              ><kc-icon name="bag" [size]="14" /> {{ c.bags }}</span
+            >
+          </p>
+          <p class="mt-3 hidden text-sm leading-relaxed sm:block">{{ c.text }}</p>
+        </li>
+      }
     </ul>
   </section>
 
-  <!-- About text for SEO -->
-  <section aria-labelledby="why-h" class="kc-prose max-w-3xl">
-    <h2 id="why-h">Your local taxi service in Chhattisgarh</h2>
-    <p>
-      KiteCab is based in Raipur and drives across the whole state every day. Our busiest routes are Raipur to Bilaspur,
-      Raipur Airport to Bhilai and Durg, Bilaspur to Korba and Raigarh, and Raipur to Jagdalpur through Kanker and
-      Kondagaon. Because we work only in Chhattisgarh and nearby Nagpur, our drivers know the highways, the short cuts
-      and the right pickup points at railway stations and the airport.
-    </p>
-    <p>
-      Every fare on this website comes from our live price list, for each car type. Book online in a minute, or
-      <a routerLink="/contact-us">call or WhatsApp us</a> and we’ll arrange your cab.
-    </p>
+  <!-- Why KiteCab + about text (for people and Google) -->
+  <section aria-labelledby="why-h" class="grid gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
+    <div class="kc-prose max-w-none">
+      <h2 id="why-h">Your local taxi service in Chhattisgarh</h2>
+      <p>
+        KiteCab is a CG taxi service based in Raipur that drives across the whole state every day. Our busiest routes
+        are Raipur to Bilaspur, Raipur Airport to Bhilai and Durg, Bilaspur to Korba and Raigarh, and Raipur to
+        Jagdalpur through Kanker and Kondagaon. Because we work only in Chhattisgarh and nearby Nagpur, our drivers know
+        the highways, the short cuts and the right pickup points at railway stations and the airport.
+      </p>
+      <p>
+        Every fare on this website comes from our live price list, for Hatchback, Sedan and SUV. On one way trips you
+        pay only for your drop, and just {{ advance }}% advance online to confirm. Book online in a minute, or
+        <a routerLink="/contact-us">call or WhatsApp us</a> and we’ll arrange your cab.
+      </p>
+    </div>
+    <ul class="grid gap-3 sm:grid-cols-2">
+      @for (r of reasons; track r.title) {
+        <li class="rounded-2xl border border-kc-line bg-white p-5">
+          <span class="grid size-10 place-items-center rounded-xl bg-kc-teal/[0.08] text-kc-teal" aria-hidden="true"
+            ><kc-icon [name]="r.icon" [size]="20"
+          /></span>
+          <h3 class="mt-3 font-semibold">{{ r.title }}</h3>
+          <p class="mt-1 text-sm leading-relaxed text-kc-muted">{{ r.text }}</p>
+        </li>
+      }
+    </ul>
   </section>
 
   <kc-faq [items]="faqs" />
