@@ -164,6 +164,37 @@ interface Business {
             </div>
           </div>
         </section>
+
+        <section class="kc-adm-card overflow-hidden">
+          <div class="kc-adm-card-head"><h2 class="font-semibold">My login password</h2></div>
+          <form class="space-y-4 p-5" (ngSubmit)="changePassword()" autocomplete="off">
+            <p class="text-sm text-kc-muted">
+              Changes the password for <b class="text-kc-ink">{{ db.email() }}</b>. You stay logged in here; other
+              devices must log in again with the new password.
+            </p>
+            <input type="email" name="username" autocomplete="username" [value]="db.email()" hidden />
+            <label class="block"
+              ><span class="kc-adm-label">New password (at least 8 characters)</span>
+              <input
+                class="kc-adm-input w-full"
+                type="password"
+                name="new-password"
+                autocomplete="new-password"
+                minlength="8"
+                [(ngModel)]="pw1"
+            /></label>
+            <label class="block"
+              ><span class="kc-adm-label">Type it again</span>
+              <input
+                class="kc-adm-input w-full"
+                type="password"
+                name="new-password-2"
+                autocomplete="new-password"
+                [(ngModel)]="pw2"
+            /></label>
+            <button type="submit" class="kc-adm-btn-primary" [disabled]="pwBusy()">Change password</button>
+          </form>
+        </section>
       </div>
     } @else {
       <div class="mt-5 grid gap-5 xl:grid-cols-2">
@@ -176,7 +207,7 @@ interface Business {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SettingsComponent {
-  private readonly db = inject(AdminDbService);
+  protected readonly db = inject(AdminDbService);
   private readonly toast = inject(ToastService);
 
   protected readonly loaded = signal(false);
@@ -288,5 +319,28 @@ export class SettingsComponent {
       return;
     }
     void this.save({ whatsapp_sender: s, whatsapp_namespace: this.namespace.trim() }, 'WhatsApp sender saved');
+  }
+
+  protected pw1 = '';
+  protected pw2 = '';
+  protected readonly pwBusy = signal(false);
+
+  /** The logged-in admin sets a new password (Supabase Auth). The password never leaves this form except to Supabase. */
+  protected async changePassword(): Promise<void> {
+    if (this.pw1.length < 8) {
+      this.toast.error('Password must be at least 8 characters.');
+      return;
+    }
+    if (this.pw1 !== this.pw2) {
+      this.toast.error('The two passwords do not match.');
+      return;
+    }
+    this.pwBusy.set(true);
+    const done = await this.toast.run(async () => {
+      const { error } = await (await this.db.db()).auth.updateUser({ password: this.pw1 });
+      if (error) throw new Error(error.message);
+    }, 'Password changed');
+    this.pwBusy.set(false);
+    if (done) this.pw1 = this.pw2 = '';
   }
 }
