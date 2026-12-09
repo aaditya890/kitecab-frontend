@@ -8,6 +8,7 @@ import { day, stamp, todayIst } from '../core/format';
 import { PagedList, searchTerm, toPage } from '../core/paged-list';
 import { PageHeadComponent } from '../ui/page-head.component';
 import { PagerComponent } from '../ui/pager.component';
+import { SkeletonRowComponent } from '../ui/skeleton-row.component';
 import { SearchBoxComponent } from '../ui/search-box.component';
 
 interface Row {
@@ -36,12 +37,13 @@ const ACTION_STYLE: Record<string, string> = {
   follow_up: 'bg-kc-teal/5 text-kc-teal ring-kc-teal/10',
   collected: 'bg-emerald-50 text-emerald-800 ring-emerald-100',
   removed: 'bg-red-50 text-red-800 ring-red-100',
+  deleted: 'bg-red-50 text-red-800 ring-red-100',
 };
 
 /** Everything that happened in the office, newest first, grouped by day. */
 @Component({
   selector: 'kc-admin-activity',
-  imports: [FormsModule, RouterLink, PageHeadComponent, PagerComponent, SearchBoxComponent],
+  imports: [SkeletonRowComponent, FormsModule, RouterLink, PageHeadComponent, PagerComponent, SearchBoxComponent],
   template: `
     <kc-page-head
       title="Activity log"
@@ -119,7 +121,11 @@ const ACTION_STYLE: Record<string, string> = {
                     </span>
                   </td>
                   <td class="whitespace-nowrap">
-                    @if (a.entity === 'booking') {
+                    @if (a.entity === 'booking' && a.action === 'deleted') {
+                      <span class="font-medium text-kc-muted tabular-nums line-through"
+                        >Booking #{{ a.entity_id }}</span
+                      >
+                    } @else if (a.entity === 'booking') {
                       <a
                         class="font-medium text-kc-ink tabular-nums hover:text-kc-teal"
                         [routerLink]="['/admin/bookings', a.entity_id]"
@@ -140,16 +146,18 @@ const ACTION_STYLE: Record<string, string> = {
                 </tr>
               }
             } @empty {
-              <tr>
-                <td colspan="4" class="py-14 text-center">
-                  @if (list.loading()) {
-                    <span class="text-kc-muted">Loading…</span>
-                  } @else {
+              @if (list.loading()) {
+                @for (i of [1, 2, 3, 4, 5]; track i) {
+                  <tr kcSkeleton [cols]="4" [i]="i"></tr>
+                }
+              } @else {
+                <tr>
+                  <td colspan="4" class="py-14 text-center">
                     <span class="block font-medium text-kc-ink">Nothing here yet</span>
                     <span class="mt-1 block text-sm text-kc-muted">Try another person or clear the filters.</span>
-                  }
-                </td>
-              </tr>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>

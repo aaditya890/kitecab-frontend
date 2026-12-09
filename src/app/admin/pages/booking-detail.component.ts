@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { SiteSettingsService } from '../../core/services/site-settings.service';
 import { AdminDbService } from '../core/admin-db.service';
-import { ago, day, rs, stamp, typeLabel, val } from '../core/format';
+import { PlaceInputComponent } from '../../features/booking/place-input.component';
+import { BOOKING_TYPES, CAR_TYPES, ago, day, rs, stamp, to12h, to24h, typeLabel, val } from '../core/format';
 import { downloadInvoice, type InvoiceBooking } from '../core/invoice';
 import { ok } from '../core/paged-list';
 import { ToastService } from '../core/toast.service';
@@ -17,6 +18,8 @@ interface Booking extends InvoiceBooking {
   advance_percent: number | null;
   driver_id: number | null;
   vehicle_id: number | null;
+  customer_id: number | null;
+  rental_package_id: number | null;
   assigned_at: string | null;
   admin_notes: string | null;
   coupon_code: string | null;
@@ -63,6 +66,34 @@ interface Vehicle {
   model: string | null;
 }
 
+interface Rental {
+  id: number;
+  hours: number;
+  km: number;
+}
+
+/** Everything the office can change on a booking (status, driver and payments have their own buttons). */
+interface EditForm {
+  booking_type: string;
+  car_type: string;
+  pickup_location: string;
+  drop_location: string;
+  rental_package_id: number;
+  waiting_time: string;
+  distance_km: number | null;
+  approx_distance_km: number | null;
+  pickup_date: string;
+  pickup_time: string;
+  pickup_address: string;
+  customer_name: string;
+  mobile: string;
+  email: string;
+  passengers: number;
+  fare: number;
+  advance_amount: number | null;
+  admin_notes: string;
+}
+
 interface Activity {
   id: number;
   action: string;
@@ -71,7 +102,7 @@ interface Activity {
   created_at: string;
 }
 
-type Panel = '' | 'edit' | 'complete' | 'cancel';
+type Panel = '' | 'edit' | 'complete' | 'cancel' | 'delete';
 
 const ACTION_LABEL: Record<string, string> = {
   created: 'Booking created',
@@ -82,11 +113,12 @@ const ACTION_LABEL: Record<string, string> = {
   collected: 'Balance collected',
   whatsapp: 'WhatsApp sent',
   note: 'Note',
+  deleted: 'Booking deleted',
 };
 
 @Component({
   selector: 'kc-admin-booking-detail',
-  imports: [FormsModule, RouterLink, BadgeComponent, ContactActionsComponent],
+  imports: [FormsModule, RouterLink, BadgeComponent, ContactActionsComponent, PlaceInputComponent],
   template: `
     <a routerLink="/admin/bookings" class="text-sm text-kc-teal hover:underline">← All bookings</a>
 
@@ -218,44 +250,157 @@ const ACTION_LABEL: Record<string, string> = {
                   Re-open
                 </button>
               }
+              @if (db.isAdmin()) {
+                <button type="button" class="kc-adm-btn ml-auto !text-red-700" (click)="toggle('delete')">
+                  <svg
+                    viewBox="0 0 24 24"
+                    class="size-4"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                  </svg>
+                  Delete
+                </button>
+              }
             </div>
 
             <!-- panels -->
             @switch (panel()) {
               @case ('edit') {
-                <div class="mt-4 grid gap-3 rounded-xl border border-kc-line p-4 sm:grid-cols-2">
-                  <label class="text-sm"
-                    ><span class="kc-adm-label">Pickup date</span
-                    ><input class="kc-adm-input w-full" type="date" [(ngModel)]="edit.pickup_date"
-                  /></label>
-                  <label class="text-sm"
-                    ><span class="kc-adm-label">Pickup time</span
-                    ><input class="kc-adm-input w-full" [(ngModel)]="edit.pickup_time" placeholder="6:30 PM"
-                  /></label>
-                  <label class="text-sm sm:col-span-2"
-                    ><span class="kc-adm-label">Pickup address</span
-                    ><input class="kc-adm-input w-full" [(ngModel)]="edit.pickup_address"
-                  /></label>
-                  <label class="text-sm"
-                    ><span class="kc-adm-label">Name</span
-                    ><input class="kc-adm-input w-full" [(ngModel)]="edit.customer_name"
-                  /></label>
-                  <label class="text-sm"
-                    ><span class="kc-adm-label">Email</span><input class="kc-adm-input w-full" [(ngModel)]="edit.email"
-                  /></label>
-                  <label class="text-sm"
-                    ><span class="kc-adm-label">Fare (₹)</span
-                    ><input class="kc-adm-input w-full" type="number" min="0" [(ngModel)]="edit.fare"
-                  /></label>
-                  <label class="text-sm"
-                    ><span class="kc-adm-label">Passengers</span
-                    ><input class="kc-adm-input w-full" type="number" min="1" max="20" [(ngModel)]="edit.passengers"
-                  /></label>
-                  <label class="text-sm sm:col-span-2"
-                    ><span class="kc-adm-label">Office note</span
-                    ><textarea class="kc-adm-input w-full" rows="2" [(ngModel)]="edit.admin_notes"></textarea>
-                  </label>
-                  <div class="flex gap-2 sm:col-span-2">
+                <div class="mt-4 rounded-xl border border-kc-line p-4">
+                  <p class="text-sm font-semibold">Trip</p>
+                  <div class="mt-2 grid gap-3 sm:grid-cols-2">
+                    <label class="text-sm"
+                      ><span class="kc-adm-label">Trip type</span>
+                      <select class="kc-adm-input w-full" [(ngModel)]="edit.booking_type">
+                        @for (t of bookingTypes; track t.value) {
+                          <option [value]="t.value">{{ t.label }}</option>
+                        }
+                      </select>
+                    </label>
+                    <label class="text-sm"
+                      ><span class="kc-adm-label">Car</span>
+                      <select class="kc-adm-input w-full" [(ngModel)]="edit.car_type">
+                        @for (c of carTypes; track c) {
+                          <option [value]="c">{{ c }}</option>
+                        }
+                      </select>
+                    </label>
+                    <kc-place-input
+                      labelClass="kc-adm-label"
+                      inputClass="kc-adm-input w-full"
+                      label="Pickup city"
+                      placeholder="Type to search"
+                      [options]="places()"
+                      [value]="edit.pickup_location"
+                      (valueChange)="edit.pickup_location = $event"
+                    />
+                    @if (edit.booking_type === 'local-rental') {
+                      <label class="text-sm"
+                        ><span class="kc-adm-label">Rental package</span>
+                        <select class="kc-adm-input w-full" [(ngModel)]="edit.rental_package_id">
+                          <option [ngValue]="0">Choose a package</option>
+                          @for (r of rentals(); track r.id) {
+                            <option [ngValue]="r.id">{{ r.hours }} hours · {{ r.km }} km</option>
+                          }
+                        </select>
+                      </label>
+                    } @else {
+                      <kc-place-input
+                        labelClass="kc-adm-label"
+                        inputClass="kc-adm-input w-full"
+                        label="Drop city"
+                        placeholder="Type to search"
+                        [options]="places()"
+                        [value]="edit.drop_location"
+                        (valueChange)="edit.drop_location = $event"
+                      />
+                    }
+                    @if (edit.booking_type === 'round-trip') {
+                      <label class="text-sm"
+                        ><span class="kc-adm-label">Waiting time</span>
+                        <select class="kc-adm-input w-full" [(ngModel)]="edit.waiting_time">
+                          <option value="">Choose waiting time</option>
+                          @for (w of waitSlots(); track w) {
+                            <option [value]="w">{{ w }}</option>
+                          }
+                          @if (edit.waiting_time && !waitSlots().includes(edit.waiting_time)) {
+                            <option [value]="edit.waiting_time">{{ edit.waiting_time }}</option>
+                          }
+                        </select>
+                      </label>
+                      <label class="text-sm"
+                        ><span class="kc-adm-label">Total km (round trip)</span
+                        ><input class="kc-adm-input w-full" type="number" min="0" [(ngModel)]="edit.approx_distance_km"
+                      /></label>
+                    }
+                    @if (edit.booking_type !== 'local-rental') {
+                      <label class="text-sm"
+                        ><span class="kc-adm-label">Distance (km)</span
+                        ><input class="kc-adm-input w-full" type="number" min="0" [(ngModel)]="edit.distance_km"
+                      /></label>
+                    }
+                    <label class="text-sm"
+                      ><span class="kc-adm-label">Pickup date</span
+                      ><input class="kc-adm-input w-full" type="date" [(ngModel)]="edit.pickup_date"
+                    /></label>
+                    <label class="text-sm"
+                      ><span class="kc-adm-label">Pickup time</span
+                      ><input class="kc-adm-input w-full" type="time" [(ngModel)]="edit.pickup_time"
+                    /></label>
+                    <label class="text-sm sm:col-span-2"
+                      ><span class="kc-adm-label">Pickup address</span
+                      ><input class="kc-adm-input w-full" [(ngModel)]="edit.pickup_address"
+                    /></label>
+                  </div>
+
+                  <p class="mt-5 text-sm font-semibold">Customer</p>
+                  <div class="mt-2 grid gap-3 sm:grid-cols-2">
+                    <label class="text-sm"
+                      ><span class="kc-adm-label">Name</span
+                      ><input class="kc-adm-input w-full" [(ngModel)]="edit.customer_name"
+                    /></label>
+                    <label class="text-sm"
+                      ><span class="kc-adm-label">Mobile (10 digits)</span
+                      ><input class="kc-adm-input w-full" inputmode="numeric" maxlength="10" [(ngModel)]="edit.mobile"
+                    /></label>
+                    <label class="text-sm"
+                      ><span class="kc-adm-label">Email</span
+                      ><input class="kc-adm-input w-full" type="email" [(ngModel)]="edit.email"
+                    /></label>
+                    <label class="text-sm"
+                      ><span class="kc-adm-label">Passengers</span
+                      ><input class="kc-adm-input w-full" type="number" min="1" max="20" [(ngModel)]="edit.passengers"
+                    /></label>
+                  </div>
+
+                  <p class="mt-5 text-sm font-semibold">Money and notes</p>
+                  <div class="mt-2 grid gap-3 sm:grid-cols-2">
+                    <label class="text-sm"
+                      ><span class="kc-adm-label">Fare (₹)</span
+                      ><input class="kc-adm-input w-full" type="number" min="0" [(ngModel)]="edit.fare"
+                    /></label>
+                    <label class="text-sm"
+                      ><span class="kc-adm-label">Advance to collect online (₹)</span
+                      ><input class="kc-adm-input w-full" type="number" min="0" [(ngModel)]="edit.advance_amount"
+                    /></label>
+                    <label class="text-sm sm:col-span-2"
+                      ><span class="kc-adm-label">Office note</span
+                      ><textarea class="kc-adm-input w-full" rows="2" [(ngModel)]="edit.admin_notes"></textarea>
+                    </label>
+                  </div>
+                  @if (hasOpenLink()) {
+                    <p class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      Changing the advance does not change the payment link already sent. Use
+                      <b>Make a new link</b> on the right after saving.
+                    </p>
+                  }
+                  <div class="mt-4 flex gap-2">
                     <button type="button" class="kc-adm-btn-primary" (click)="saveEdit()" [disabled]="busy()">
                       Save changes</button
                     ><button type="button" class="kc-adm-btn" (click)="panel.set('')">Close</button>
@@ -339,6 +484,28 @@ const ACTION_LABEL: Record<string, string> = {
                       [disabled]="busy() || !cancelReason.trim()"
                     >
                       Cancel booking</button
+                    ><button type="button" class="kc-adm-btn" (click)="panel.set('')">Keep it</button>
+                  </div>
+                </div>
+              }
+              @case ('delete') {
+                <div class="mt-4 rounded-xl border border-red-200 bg-red-50/40 p-4">
+                  <p class="text-sm text-red-900">
+                    <b>Delete booking #{{ b.id }} permanently?</b> It is removed from every list together with its
+                    timeline. This cannot be undone.
+                  </p>
+                  @if (paid() > 0) {
+                    <p class="mt-1 text-sm text-red-800">
+                      Advance of {{ rs(paid()) }} was paid. Its payment record stays in Payments for your accounts;
+                      refund it from Razorpay if needed.
+                    </p>
+                  }
+                  @if (hasOpenLink()) {
+                    <p class="mt-1 text-sm text-red-800">The unpaid payment link is cancelled first.</p>
+                  }
+                  <div class="mt-3 flex gap-2">
+                    <button type="button" class="kc-adm-btn-primary !bg-red-700" (click)="remove()" [disabled]="busy()">
+                      Delete permanently</button
                     ><button type="button" class="kc-adm-btn" (click)="panel.set('')">Keep it</button>
                   </div>
                 </div>
@@ -611,18 +778,65 @@ const ACTION_LABEL: Record<string, string> = {
           </section>
         </div>
       </div>
+    } @else if (error()) {
+      <p class="mt-6 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{{ error() }}</p>
     } @else {
-      <p class="mt-6 text-kc-muted">{{ error() || 'Loading…' }}</p>
+      <!-- placeholder in the shape of the page while the booking loads -->
+      <div class="mt-3" aria-busy="true">
+        <span class="sr-only">Loading booking…</span>
+        <div aria-hidden="true">
+          <span class="kc-skel h-8 w-56"></span>
+          <span class="kc-skel mt-2 h-4 w-72 max-w-full"></span>
+          <div class="mt-5 grid gap-5 xl:grid-cols-3">
+            <div class="flex flex-col gap-5 xl:col-span-2">
+              <div class="kc-adm-card p-5">
+                <div class="flex justify-between gap-4">
+                  <span class="flex-1">
+                    <span class="kc-skel h-3 w-32"></span>
+                    <span class="kc-skel mt-2 h-6 w-3/4"></span>
+                    <span class="kc-skel mt-2 h-4 w-1/2"></span>
+                  </span>
+                  <span class="kc-skel h-8 w-24"></span>
+                </div>
+                <div class="mt-5 grid grid-cols-2 gap-4 border-t border-kc-line pt-4 sm:grid-cols-3">
+                  @for (i of [1, 2, 3]; track i) {
+                    <span><span class="kc-skel h-3 w-16"></span><span class="kc-skel mt-1.5 h-4 w-24"></span></span>
+                  }
+                </div>
+                <span class="kc-skel mt-4 h-14 w-full rounded-lg"></span>
+              </div>
+              <div class="kc-adm-card p-5">
+                <span class="kc-skel h-4 w-28"></span>
+                @for (i of [1, 2, 3]; track i) {
+                  <span class="kc-skel mt-3 h-4" [style.width.%]="90 - i * 15"></span>
+                }
+              </div>
+            </div>
+            <div class="flex flex-col gap-5">
+              @for (i of [1, 2]; track i) {
+                <div class="kc-adm-card p-5">
+                  <span class="kc-skel h-4 w-24"></span>
+                  <span class="kc-skel mt-4 h-10 w-full rounded-xl"></span>
+                  <span class="kc-skel mt-3 h-10 w-full rounded-xl"></span>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BookingDetailComponent implements OnInit {
   readonly id = input.required<string>();
+  /** From the URL: ?action=edit or ?action=delete opens that panel (used by the list's row buttons). */
+  readonly action = input<string>('');
 
   protected readonly db = inject(AdminDbService);
   private readonly toast = inject(ToastService);
   private readonly site = inject(SiteSettingsService);
+  private readonly router = inject(Router);
 
   protected readonly rs = rs;
   protected readonly stamp = stamp;
@@ -649,7 +863,12 @@ export class BookingDetailComponent implements OnInit {
   protected readonly error = signal('');
   protected readonly panel = signal<Panel>('');
 
-  protected edit: Partial<Booking> = {};
+  protected readonly bookingTypes = BOOKING_TYPES;
+  protected readonly carTypes = CAR_TYPES;
+  protected readonly places = signal<string[]>([]);
+  protected readonly rentals = signal<Rental[]>([]);
+  protected readonly waitSlots = signal<string[]>([]);
+  protected edit: EditForm = {} as EditForm;
   protected driverId: number | null = null;
   protected vehicleId: number | null = null;
   protected cancelReason = '';
@@ -703,6 +922,7 @@ export class BookingDetailComponent implements OnInit {
       .filter((p) => p.status === 'PAID')
       .reduce((s, p) => s + (p.amount_paid ?? p.advance_amount), 0),
   );
+  protected readonly hasOpenLink = computed(() => this.payments().some((p) => p.status === 'PENDING'));
   protected readonly balanceDue = computed(() => Math.max(0, (this.b()?.fare ?? 0) - this.paid()));
   protected readonly currentDriver = computed(() => this.drivers().find((d) => d.id === this.b()?.driver_id) ?? null);
   protected readonly currentCar = computed(() => this.allVehicles().find((v) => v.id === this.b()?.vehicle_id) ?? null);
@@ -775,8 +995,11 @@ export class BookingDetailComponent implements OnInit {
     return null;
   });
 
-  ngOnInit(): void {
-    void this.load();
+  async ngOnInit(): Promise<void> {
+    await this.load();
+    const a = this.action();
+    if (this.b() && a === 'edit') this.toggle('edit');
+    if (this.b() && a === 'delete' && this.db.isAdmin()) this.panel.set('delete');
   }
 
   private get bookingId(): number {
@@ -814,16 +1037,7 @@ export class BookingDetailComponent implements OnInit {
       return;
     }
     const booking = b.data as Booking;
-    this.edit = {
-      pickup_date: booking.pickup_date,
-      pickup_time: booking.pickup_time,
-      pickup_address: booking.pickup_address,
-      customer_name: booking.customer_name,
-      email: booking.email,
-      fare: booking.fare,
-      passengers: booking.passengers,
-      admin_notes: booking.admin_notes,
-    };
+    this.edit = this.formFrom(booking);
     this.driverId = booking.driver_id;
     this.vehicleId = booking.vehicle_id;
     this.chosenDriver.set(booking.driver_id);
@@ -863,33 +1077,141 @@ export class BookingDetailComponent implements OnInit {
 
   protected toggle(p: Panel): void {
     this.panel.set(this.panel() === p ? '' : p);
+    if (this.panel() === 'edit') void this.openEdit();
+  }
+
+  private formFrom(b: Booking): EditForm {
+    return {
+      booking_type: b.booking_type,
+      car_type: b.car_type,
+      pickup_location: b.pickup_location,
+      drop_location: b.drop_location ?? '',
+      rental_package_id: b.rental_package_id ?? 0,
+      waiting_time: b.waiting_time ?? '',
+      distance_km: b.distance_km,
+      approx_distance_km: b.approx_distance_km,
+      pickup_date: b.pickup_date,
+      pickup_time: to24h(b.pickup_time),
+      pickup_address: b.pickup_address,
+      customer_name: b.customer_name,
+      mobile: b.mobile,
+      email: b.email ?? '',
+      passengers: b.passengers,
+      fare: b.fare,
+      advance_amount: b.advance_amount,
+      admin_notes: b.admin_notes ?? '',
+    };
+  }
+
+  /** Fresh form + the city and package lists for the pickers (loaded once). */
+  private async openEdit(): Promise<void> {
+    const b = this.b();
+    if (b) this.edit = this.formFrom(b);
+    if (this.places().length) return;
+    const db = await this.db.db();
+    const [p, r, w] = await Promise.all([
+      db.from('locations').select('name').eq('is_active', true).order('name'),
+      db.from('rental_packages').select('id,hours,km').eq('is_active', true).order('hours'),
+      db.from('round_trip_rates').select('waiting_slot').eq('is_active', true).order('sort_order'),
+    ]);
+    this.places.set((p.data ?? []).map((x) => x.name as string));
+    this.rentals.set((r.data ?? []) as Rental[]);
+    this.waitSlots.set((w.data ?? []).map((x) => x.waiting_slot as string));
   }
 
   protected takeOver(): void {
     void this.update({ handled_by: this.db.userId() }, 'You now handle this booking');
   }
 
-  protected saveEdit(): void {
+  protected async saveEdit(): Promise<void> {
     const e = this.edit;
-    if (
-      !e.pickup_date ||
-      !e.pickup_time?.trim() ||
-      !e.pickup_address?.trim() ||
-      !(Number(e.fare) > 0) ||
-      !e.customer_name?.trim()
-    ) {
-      this.toast.error('Name, date, time, address and fare are required.');
+    const t = e.booking_type;
+    const mobile = (e.mobile ?? '').replace(/\D/g, '').slice(-10);
+    const fare = Math.round(Number(e.fare));
+    const advance =
+      e.advance_amount === null || e.advance_amount === undefined ? null : Math.round(Number(e.advance_amount));
+    const rental = this.rentals().find((r) => r.id === Number(e.rental_package_id)) ?? null;
+    const problems = [
+      !e.customer_name?.trim() && 'name',
+      !/^[6-9]\d{9}$/.test(mobile) && 'a valid 10-digit mobile',
+      !e.pickup_location?.trim() && 'pickup city',
+      t !== 'local-rental' && !e.drop_location?.trim() && 'drop city',
+      t === 'local-rental' && !rental && 'rental package',
+      !e.pickup_date && 'pickup date',
+      !e.pickup_time && !this.b()?.pickup_time && 'pickup time',
+      !e.pickup_address?.trim() && 'pickup address',
+      !(fare > 0) && 'fare',
+    ].filter(Boolean);
+    if (problems.length) {
+      this.toast.error(`Please fill ${problems.join(', ')}.`);
       return;
     }
+    if (advance !== null && (advance < 0 || advance > fare)) {
+      this.toast.error('Advance must be between 0 and the fare.');
+      return;
+    }
+    const b = this.b()!;
+    const db = await this.db.db();
+    const pickup = e.pickup_location.trim();
+    const drop = t === 'local-rental' ? null : e.drop_location.trim();
+    const num = (v: number | null) =>
+      v === null || v === undefined || `${v}` === '' ? null : Math.max(0, Math.round(Number(v)));
+
+    // link the fixed route (one way) so reports and fares stay connected
+    let routeId: number | null = null;
+    if (t === 'oneway' && drop) {
+      const { data: locs } = await db.from('locations').select('id,name').in('name', [pickup, drop]);
+      const from = locs?.find((l) => l.name === pickup)?.id;
+      const to = locs?.find((l) => l.name === drop)?.id;
+      if (from && to) {
+        const { data: r } = await db
+          .from('routes')
+          .select('id')
+          .eq('from_location_id', from)
+          .eq('to_location_id', to)
+          .maybeSingle();
+        routeId = (r?.id as number | undefined) ?? null;
+      }
+    }
+
+    // a new mobile number belongs to a customer record too
+    let customerId = b.customer_id ?? null;
+    if (mobile !== b.mobile) {
+      const { data: c } = await db.from('customers').select('id').eq('mobile', mobile).maybeSingle();
+      if (c) customerId = c.id as number;
+      else {
+        const { data: made } = await db
+          .from('customers')
+          .insert({ full_name: e.customer_name.trim(), mobile, email: e.email?.trim() || null })
+          .select('id')
+          .single();
+        customerId = (made?.id as number | undefined) ?? customerId;
+      }
+    }
+
     void this.update(
       {
+        booking_type: t,
+        car_type: e.car_type,
+        pickup_location: pickup,
+        drop_location: drop,
+        route_id: routeId,
+        rental_package_id: t === 'local-rental' ? rental!.id : null,
+        rental_package: t === 'local-rental' ? `${rental!.hours}hour ${rental!.km}km` : null,
+        waiting_time: t === 'round-trip' ? e.waiting_time?.trim() || null : null,
+        approx_distance_km: t === 'round-trip' ? num(e.approx_distance_km) : null,
+        distance_km: t === 'local-rental' ? null : num(e.distance_km),
         pickup_date: e.pickup_date,
-        pickup_time: e.pickup_time.trim(),
+        // an old time the picker can't read stays as it was unless a new time is chosen
+        pickup_time: e.pickup_time ? to12h(e.pickup_time) : b.pickup_time,
         pickup_address: e.pickup_address.trim(),
         customer_name: e.customer_name.trim(),
+        mobile,
+        customer_id: customerId,
         email: e.email?.trim() || null,
-        fare: Math.round(Number(e.fare)),
         passengers: Math.min(20, Math.max(1, Math.round(Number(e.passengers) || 1))),
+        fare,
+        advance_amount: advance,
         admin_notes: e.admin_notes?.trim() || null,
       },
       'Booking saved',
@@ -925,6 +1247,36 @@ export class BookingDetailComponent implements OnInit {
       );
       await this.load();
     }
+  }
+
+  /** Permanently removes a booking with no paid advance (test or duplicate bookings). */
+  protected async remove(): Promise<void> {
+    const b = this.b();
+    if (!b || this.busy()) return;
+    this.busy.set(true);
+    const id = b.id;
+    const okay = await this.toast.run(async () => {
+      const db = await this.db.db();
+      // stop the customer from paying for a booking that no longer exists. Best effort: old links
+      // (e.g. imported from the old site) may already be expired at Razorpay, which must not block the delete.
+      if (this.hasOpenLink())
+        await this.db.api('/admin/resend', { bookingId: id, action: 'cancel-payment-links' }).catch(() => undefined);
+      const res = await db.from('bookings').delete().eq('id', id).select('id');
+      ok(res);
+      if (!res.data?.length) throw new Error('Booking was not deleted. Only an admin can delete bookings.');
+      // payments have no foreign key to bookings: remove the unpaid links, keep paid ones for the accounts
+      ok(await db.from('booking_payments').delete().eq('booking_id', id).neq('status', 'PAID'));
+      // keep a trace in the activity log (best effort)
+      await db.from('activity_log').insert({
+        actor_id: this.db.userId(),
+        entity: 'booking',
+        entity_id: String(id),
+        action: 'deleted',
+        detail: `#${id} · ${b.customer_name} · ${b.pickup_location} → ${b.drop_location || b.rental_package || ''} · ${b.pickup_date} · ₹${b.fare}`,
+      });
+    }, `Booking #${id} deleted`);
+    this.busy.set(false);
+    if (okay) void this.router.navigate(['/admin/bookings']);
   }
 
   protected complete(): void {

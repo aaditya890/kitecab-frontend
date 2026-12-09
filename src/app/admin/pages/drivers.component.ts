@@ -8,6 +8,7 @@ import { ToastService } from '../core/toast.service';
 import { BadgeComponent } from '../ui/badge.component';
 import { ContactActionsComponent } from '../ui/contact-actions.component';
 import { PageHeadComponent } from '../ui/page-head.component';
+import { SkeletonRowComponent } from '../ui/skeleton-row.component';
 
 interface Driver {
   id?: number;
@@ -56,7 +57,7 @@ const blankVehicle = (): Vehicle => ({
 
 @Component({
   selector: 'kc-admin-drivers',
-  imports: [FormsModule, BadgeComponent, ContactActionsComponent, PageHeadComponent],
+  imports: [SkeletonRowComponent, FormsModule, BadgeComponent, ContactActionsComponent, PageHeadComponent],
   template: `
     <kc-page-head title="Drivers and cars" sub="Only approved drivers and active cars can be assigned to bookings." />
 
@@ -177,11 +178,17 @@ const blankVehicle = (): Vehicle => ({
                   </td>
                 </tr>
               } @empty {
-                <tr>
-                  <td colspan="4" class="py-10 text-center text-kc-muted">
-                    {{ loading() ? 'Loading…' : 'No drivers yet.' }}
-                  </td>
-                </tr>
+                @if (loading()) {
+                  @for (i of [1, 2, 3, 4, 5]; track i) {
+                    <tr kcSkeleton [cols]="4" [i]="i"></tr>
+                  }
+                } @else {
+                  <tr>
+                    <td colspan="4" class="py-10 text-center text-kc-muted">
+                      {{ 'No drivers yet.' }}
+                    </td>
+                  </tr>
+                }
               }
             </tbody>
           </table>
@@ -301,11 +308,17 @@ const blankVehicle = (): Vehicle => ({
                   </td>
                 </tr>
               } @empty {
-                <tr>
-                  <td colspan="4" class="py-10 text-center text-kc-muted">
-                    {{ loading() ? 'Loading…' : 'No cars yet.' }}
-                  </td>
-                </tr>
+                @if (loading()) {
+                  @for (i of [1, 2, 3, 4, 5]; track i) {
+                    <tr kcSkeleton [cols]="4" [i]="i"></tr>
+                  }
+                } @else {
+                  <tr>
+                    <td colspan="4" class="py-10 text-center text-kc-muted">
+                      {{ 'No cars yet.' }}
+                    </td>
+                  </tr>
+                }
               }
             </tbody>
           </table>

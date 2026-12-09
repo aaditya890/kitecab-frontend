@@ -6,6 +6,7 @@ import { AdminDbService } from '../core/admin-db.service';
 import { ago } from '../core/format';
 import { ToastService } from '../core/toast.service';
 import { PageHeadComponent } from '../ui/page-head.component';
+import { SkeletonRowComponent } from '../ui/skeleton-row.component';
 
 interface Perf {
   id: string;
@@ -32,7 +33,7 @@ interface StaffRow {
 /** Who works in the office, and how much each person did. */
 @Component({
   selector: 'kc-admin-staff',
-  imports: [FormsModule, RouterLink, PageHeadComponent],
+  imports: [SkeletonRowComponent, FormsModule, RouterLink, PageHeadComponent],
   template: `
     <kc-page-head
       title="Staff and performance"
@@ -117,11 +118,17 @@ interface StaffRow {
                 </td>
               </tr>
             } @empty {
-              <tr>
-                <td colspan="6" class="py-14 text-center text-kc-muted">
-                  {{ loading() ? 'Loading…' : 'No staff yet.' }}
-                </td>
-              </tr>
+              @if (loading()) {
+                @for (i of [1, 2, 3, 4, 5]; track i) {
+                  <tr kcSkeleton [cols]="6" [i]="i"></tr>
+                }
+              } @else {
+                <tr>
+                  <td colspan="6" class="py-14 text-center text-kc-muted">
+                    {{ 'No staff yet.' }}
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>

@@ -9,6 +9,7 @@ import { ToastService } from '../core/toast.service';
 import { ExportButtonComponent } from '../ui/export-button.component';
 import { PageHeadComponent } from '../ui/page-head.component';
 import { PagerComponent } from '../ui/pager.component';
+import { SkeletonRowComponent } from '../ui/skeleton-row.component';
 import { SearchBoxComponent } from '../ui/search-box.component';
 
 interface Row {
@@ -40,7 +41,14 @@ const COLS =
 
 @Component({
   selector: 'kc-admin-routes',
-  imports: [FormsModule, ExportButtonComponent, PageHeadComponent, PagerComponent, SearchBoxComponent],
+  imports: [
+    SkeletonRowComponent,
+    FormsModule,
+    ExportButtonComponent,
+    PageHeadComponent,
+    PagerComponent,
+    SearchBoxComponent,
+  ],
   template: `
     <kc-page-head title="Routes and one-way fares" [sub]="subtitle()">
       <kc-export (export)="exportCsv()" />
@@ -244,16 +252,18 @@ const COLS =
                 </td>
               </tr>
             } @empty {
-              <tr>
-                <td colspan="6" class="py-14 text-center">
-                  @if (list.loading()) {
-                    <span class="text-kc-muted">Loading…</span>
-                  } @else {
+              @if (list.loading()) {
+                @for (i of [1, 2, 3, 4, 5]; track i) {
+                  <tr kcSkeleton [cols]="6" [i]="i"></tr>
+                }
+              } @else {
+                <tr>
+                  <td colspan="6" class="py-14 text-center">
                     <span class="block font-medium text-kc-ink">No routes found</span>
                     <span class="mt-1 block text-sm text-kc-muted">Search another place, or add the route.</span>
-                  }
-                </td>
-              </tr>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>

@@ -12,6 +12,7 @@ import { ContactActionsComponent } from '../ui/contact-actions.component';
 import { ExportButtonComponent } from '../ui/export-button.component';
 import { PageHeadComponent } from '../ui/page-head.component';
 import { PagerComponent } from '../ui/pager.component';
+import { SkeletonRowComponent } from '../ui/skeleton-row.component';
 import { SearchBoxComponent } from '../ui/search-box.component';
 
 interface Row {
@@ -38,6 +39,7 @@ const STATUSES = ['PAID', 'PENDING', 'EXPIRED', 'CANCELLED', 'FAILED'] as const;
 @Component({
   selector: 'kc-admin-payments',
   imports: [
+    SkeletonRowComponent,
     FormsModule,
     RouterLink,
     BadgeComponent,
@@ -160,16 +162,18 @@ const STATUSES = ['PAID', 'PENDING', 'EXPIRED', 'CANCELLED', 'FAILED'] as const;
                 </td>
               </tr>
             } @empty {
-              <tr>
-                <td colspan="5" class="py-14 text-center">
-                  @if (list.loading()) {
-                    <span class="text-kc-muted">Loading…</span>
-                  } @else {
+              @if (list.loading()) {
+                @for (i of [1, 2, 3, 4, 5]; track i) {
+                  <tr kcSkeleton [cols]="5" [i]="i"></tr>
+                }
+              } @else {
+                <tr>
+                  <td colspan="5" class="py-14 text-center">
                     <span class="block font-medium text-kc-ink">No payments found</span>
                     <span class="mt-1 block text-sm text-kc-muted">Try another search or clear the filters.</span>
-                  }
-                </td>
-              </tr>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>

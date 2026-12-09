@@ -21,6 +21,7 @@ import { ToastService } from '../core/toast.service';
 import { BadgeComponent } from '../ui/badge.component';
 import { ContactActionsComponent } from '../ui/contact-actions.component';
 import { PagerComponent } from '../ui/pager.component';
+import { SkeletonRowComponent } from '../ui/skeleton-row.component';
 
 interface Lead {
   id: number;
@@ -85,7 +86,7 @@ const SOURCE_LABEL: Record<string, string> = {
 
 @Component({
   selector: 'kc-admin-enquiries',
-  imports: [FormsModule, RouterLink, BadgeComponent, ContactActionsComponent, PagerComponent],
+  imports: [SkeletonRowComponent, FormsModule, RouterLink, BadgeComponent, ContactActionsComponent, PagerComponent],
   template: `
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
@@ -262,6 +263,9 @@ const SOURCE_LABEL: Record<string, string> = {
                 <th>Status</th>
                 <th>Next call</th>
                 <th>By</th>
+                @if (db.isAdmin()) {
+                  <th><span class="sr-only">Delete</span></th>
+                }
               </tr>
             </thead>
             <tbody>
@@ -371,13 +375,43 @@ const SOURCE_LABEL: Record<string, string> = {
                       <span class="text-kc-muted">—</span>
                     }
                   </td>
+                  @if (db.isAdmin()) {
+                    <td class="whitespace-nowrap" (click)="$event.stopPropagation()">
+                      <button
+                        type="button"
+                        class="grid size-8 place-items-center rounded-lg text-kc-muted hover:bg-red-50 hover:text-red-700"
+                        (click)="askDelete(e)"
+                        title="Delete lead"
+                        [attr.aria-label]="'Delete lead ' + e.id"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          class="size-4"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                        </svg>
+                      </button>
+                    </td>
+                  }
                 </tr>
               } @empty {
-                <tr>
-                  <td colspan="6" class="py-14 text-center text-kc-muted">
-                    {{ list.loading() ? 'Loading…' : tab() === 'due' ? 'Nobody to call right now.' : 'No leads here.' }}
-                  </td>
-                </tr>
+                @if (list.loading()) {
+                  @for (i of [1, 2, 3, 4, 5]; track i) {
+                    <tr kcSkeleton [cols]="db.isAdmin() ? 7 : 6" [i]="i"></tr>
+                  }
+                } @else {
+                  <tr>
+                    <td [attr.colspan]="db.isAdmin() ? 7 : 6" class="py-14 text-center text-kc-muted">
+                      {{ tab() === 'due' ? 'Nobody to call right now.' : 'No leads here.' }}
+                    </td>
+                  </tr>
+                }
               }
             </tbody>
           </table>
@@ -436,7 +470,34 @@ const SOURCE_LABEL: Record<string, string> = {
             @if (e.assigned_to !== db.userId()) {
               <button type="button" class="kc-adm-btn" (click)="assignMe(e)">Assign to me</button>
             }
+            @if (db.isAdmin() && !confirmDelete()) {
+              <button type="button" class="kc-adm-btn ml-auto !text-red-700" (click)="confirmDelete.set(true)">
+                Delete
+              </button>
+            }
           </div>
+          @if (confirmDelete()) {
+            <div class="mt-3 rounded-xl border border-red-200 bg-red-50/60 p-3">
+              <p class="text-sm text-red-900">
+                <b>Delete lead #{{ e.id }} permanently?</b> Its call history goes too. This cannot be undone.
+              </p>
+              @if (e.booking_id) {
+                <p class="mt-1 text-xs text-red-800">
+                  Booking #{{ e.booking_id }} made from this lead stays; only the lead is removed.
+                </p>
+              }
+              <div class="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  class="kc-adm-btn-primary !bg-red-700"
+                  (click)="removeLead(e)"
+                  [disabled]="saving()"
+                >
+                  Delete permanently</button
+                ><button type="button" class="kc-adm-btn" (click)="confirmDelete.set(false)">Keep it</button>
+              </div>
+            </div>
+          }
 
           <form class="mt-4 border-t border-kc-line pt-4" (ngSubmit)="saveFollowUp(e)">
             <p class="text-sm font-semibold">What happened?</p>
@@ -531,6 +592,7 @@ export class EnquiriesComponent {
   protected readonly fare = signal<Fare | null>(null);
   protected readonly staff = signal<Map<string, string>>(new Map());
   protected readonly saving = signal(false);
+  protected readonly confirmDelete = signal(false);
   protected readonly adding = signal(false);
   protected readonly outcome = signal('');
   protected readonly needsNext = computed(() =>
@@ -647,6 +709,7 @@ export class EnquiriesComponent {
 
   protected async open(e: Lead): Promise<void> {
     this.sel.set(e);
+    this.confirmDelete.set(false);
     this.outcome.set('');
     this.note = '';
     this.next = '';
@@ -671,6 +734,38 @@ export class EnquiriesComponent {
     if (this.sel()?.id !== e.id) return;
     this.history.set((h.data ?? []) as FollowUp[]);
     this.fare.set((f.data as Fare | null) ?? null);
+  }
+
+  /** Row trash button: open the lead with the delete question showing. */
+  protected async askDelete(e: Lead): Promise<void> {
+    const opening = this.open(e);
+    this.confirmDelete.set(true);
+    await opening;
+  }
+
+  /** Permanently removes a lead (and its call history); a booking made from it stays. */
+  protected async removeLead(e: Lead): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+    const okay = await this.toast.run(async () => {
+      const db = await this.db.db();
+      const res = await db.from('enquiries').delete().eq('id', e.id).select('id');
+      ok(res);
+      if (!res.data?.length) throw new Error('Lead was not deleted. Only an admin can delete leads.');
+      await db.from('activity_log').insert({
+        actor_id: this.db.userId(),
+        entity: 'enquiry',
+        entity_id: String(e.id),
+        action: 'deleted',
+        detail: `#${e.id} · ${e.customer_name || e.mobile || '-'} · ${e.pickup} → ${e.drop_or_package || ''}`,
+      });
+    }, `Lead #${e.id} deleted`);
+    this.saving.set(false);
+    if (okay) {
+      this.confirmDelete.set(false);
+      this.sel.set(null);
+      await this.refresh();
+    }
   }
 
   protected pickOutcome(o: string): void {

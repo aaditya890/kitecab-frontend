@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { AdminDbService } from '../core/admin-db.service';
 import { day, rs, todayIst, typeLabel } from '../core/format';
 import { BadgeComponent } from '../ui/badge.component';
+import { SkeletonRowComponent } from '../ui/skeleton-row.component';
 
 interface Today {
   bookings_today: number;
@@ -68,7 +69,7 @@ const CHART_H = 160;
 
 @Component({
   selector: 'kc-admin-dashboard',
-  imports: [RouterLink, BadgeComponent],
+  imports: [SkeletonRowComponent, RouterLink, BadgeComponent],
   template: `
     <!-- welcome banner -->
     <section
@@ -85,7 +86,8 @@ const CHART_H = 160;
               {{ t.pickups_today }} pickup{{ t.pickups_today === 1 ? '' : 's' }}
               today.
             } @else {
-              Loading today’s numbers…
+              <span class="kc-skel kc-skel-dark inline-block h-3.5 w-64 max-w-full align-middle"></span>
+              <span class="sr-only">Loading today’s numbers…</span>
             }
           </p>
         </div>
@@ -413,6 +415,28 @@ const CHART_H = 160;
             </table>
           </div>
         </div>
+      } @else {
+        <!-- placeholders while the numbers load -->
+        <div class="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-4" aria-busy="true">
+          <span class="sr-only">Loading…</span>
+          @for (i of [1, 2, 3, 4]; track i) {
+            <div class="kc-adm-card p-4 sm:p-5" aria-hidden="true">
+              <span class="kc-skel size-8 rounded-lg"></span>
+              <span class="kc-skel mt-4 h-7 w-24"></span>
+              <span class="kc-skel mt-2 h-3 w-32 max-w-full"></span>
+            </div>
+          }
+        </div>
+        <div class="mt-3 grid gap-3 xl:grid-cols-[1fr_320px]" aria-hidden="true">
+          <div class="kc-adm-card p-5">
+            <span class="kc-skel h-4 w-40"></span>
+            <span class="kc-skel mt-5 h-48 w-full rounded-xl"></span>
+          </div>
+          <div class="kc-adm-card p-5">
+            <span class="kc-skel h-4 w-32"></span>
+            <span class="kc-skel mx-auto mt-6 size-36 rounded-full"></span>
+          </div>
+        </div>
       }
     </section>
 
@@ -474,11 +498,17 @@ const CHART_H = 160;
                 </td>
               </tr>
             } @empty {
-              <tr>
-                <td colspan="6" class="py-10 text-center text-kc-muted">
-                  {{ loading() ? 'Loading…' : 'No pickups today or tomorrow.' }}
-                </td>
-              </tr>
+              @if (loading()) {
+                @for (i of [1, 2, 3, 4, 5]; track i) {
+                  <tr kcSkeleton [cols]="6" [i]="i"></tr>
+                }
+              } @else {
+                <tr>
+                  <td colspan="6" class="py-10 text-center text-kc-muted">
+                    {{ 'No pickups today or tomorrow.' }}
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>

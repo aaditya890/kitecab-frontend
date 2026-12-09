@@ -5,6 +5,7 @@ import { AdminDbService } from '../core/admin-db.service';
 import { ok } from '../core/paged-list';
 import { ToastService } from '../core/toast.service';
 import { PageHeadComponent } from '../ui/page-head.component';
+import { SkeletonRowComponent } from '../ui/skeleton-row.component';
 
 interface Rental {
   id?: number;
@@ -40,7 +41,7 @@ const RT_NUMBERS = [
 
 @Component({
   selector: 'kc-admin-rates',
-  imports: [FormsModule, PageHeadComponent],
+  imports: [SkeletonRowComponent, FormsModule, PageHeadComponent],
   template: `
     <kc-page-head
       title="Local rental and round trip"
@@ -145,11 +146,17 @@ const RT_NUMBERS = [
                 </td>
               </tr>
             } @empty {
-              <tr>
-                <td colspan="6" class="py-10 text-center text-kc-muted">
-                  {{ loading() ? 'Loading…' : 'No packages yet.' }}
-                </td>
-              </tr>
+              @if (loading()) {
+                @for (i of [1, 2, 3, 4, 5]; track i) {
+                  <tr kcSkeleton [cols]="6" [i]="i"></tr>
+                }
+              } @else {
+                <tr>
+                  <td colspan="6" class="py-10 text-center text-kc-muted">
+                    {{ 'No packages yet.' }}
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>
@@ -219,9 +226,17 @@ const RT_NUMBERS = [
                 </td>
               </tr>
             } @empty {
-              <tr>
-                <td colspan="9" class="py-10 text-center text-kc-muted">{{ loading() ? 'Loading…' : 'No rates.' }}</td>
-              </tr>
+              @if (loading()) {
+                @for (i of [1, 2, 3, 4, 5]; track i) {
+                  <tr kcSkeleton [cols]="9" [i]="i"></tr>
+                }
+              } @else {
+                <tr>
+                  <td colspan="9" class="py-10 text-center text-kc-muted">
+                    {{ 'No rates.' }}
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>

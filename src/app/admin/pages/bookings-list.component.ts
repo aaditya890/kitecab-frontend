@@ -9,6 +9,7 @@ import { PagedList, searchTerm, toPage } from '../core/paged-list';
 import { BadgeComponent } from '../ui/badge.component';
 import { ContactActionsComponent } from '../ui/contact-actions.component';
 import { PagerComponent } from '../ui/pager.component';
+import { SkeletonRowComponent } from '../ui/skeleton-row.component';
 
 interface Row {
   id: number;
@@ -34,7 +35,7 @@ const COLS =
 
 @Component({
   selector: 'kc-admin-bookings',
-  imports: [FormsModule, RouterLink, BadgeComponent, ContactActionsComponent, PagerComponent],
+  imports: [SkeletonRowComponent, FormsModule, RouterLink, BadgeComponent, ContactActionsComponent, PagerComponent],
   template: `
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
@@ -129,15 +130,38 @@ const COLS =
           <option [value]="t.value">{{ t.label }}</option>
         }
       </select>
-      <input
-        class="h-10 rounded-xl border-0 bg-kc-surface px-3 text-sm outline-none focus:ring-2 focus:ring-kc-teal/20"
-        [class.text-kc-muted]="!date"
-        type="date"
-        [(ngModel)]="date"
-        (ngModelChange)="list.reset()"
-        aria-label="Pickup date"
-        title="Pickup date"
-      />
+      <label class="relative block h-10 min-w-40">
+        <!-- phones show an empty box for a blank date input, so draw our own placeholder -->
+        @if (!date) {
+          <span
+            class="pointer-events-none absolute inset-y-0 left-3 flex items-center gap-2 text-sm text-kc-muted"
+            aria-hidden="true"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              class="size-4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="3" y="5" width="18" height="16" rx="2" />
+              <path d="M16 3v4M8 3v4M3 10h18" />
+            </svg>
+            Pickup date
+          </span>
+        }
+        <input
+          class="h-10 w-full rounded-xl border-0 bg-kc-surface px-3 text-sm outline-none focus:ring-2 focus:ring-kc-teal/20"
+          [class.text-transparent]="!date"
+          type="date"
+          [(ngModel)]="date"
+          (ngModelChange)="list.reset()"
+          aria-label="Pickup date"
+          title="Pickup date"
+        />
+      </label>
       <label
         class="flex h-10 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm transition select-none"
         [class]="noDriver ? 'bg-amber-100 text-amber-900' : 'bg-kc-surface text-kc-muted hover:text-kc-ink'"
@@ -178,6 +202,7 @@ const COLS =
               <th>Driver</th>
               <th class="!text-right">Fare</th>
               <th>Status</th>
+              <th><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
@@ -255,18 +280,66 @@ const COLS =
                   </span>
                 </td>
                 <td><kc-badge [value]="b.status" /></td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="6" class="py-14 text-center">
-                  @if (list.loading()) {
-                    <span class="text-kc-muted">Loading…</span>
-                  } @else {
-                    <span class="block font-medium text-kc-ink">No bookings found</span>
-                    <span class="mt-1 block text-sm text-kc-muted">Try another search or clear the filters.</span>
-                  }
+                <td class="whitespace-nowrap" (click)="$event.stopPropagation()">
+                  <span class="flex justify-end gap-1">
+                    <a
+                      class="grid size-8 place-items-center rounded-lg text-kc-muted hover:bg-kc-surface hover:text-kc-teal"
+                      [routerLink]="[b.id]"
+                      [queryParams]="{ action: 'edit' }"
+                      title="Edit booking"
+                      [attr.aria-label]="'Edit booking ' + b.id"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        class="size-4"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                      </svg>
+                    </a>
+                    @if (db.isAdmin()) {
+                      <a
+                        class="grid size-8 place-items-center rounded-lg text-kc-muted hover:bg-red-50 hover:text-red-700"
+                        [routerLink]="[b.id]"
+                        [queryParams]="{ action: 'delete' }"
+                        title="Delete booking"
+                        [attr.aria-label]="'Delete booking ' + b.id"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          class="size-4"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                        </svg>
+                      </a>
+                    }
+                  </span>
                 </td>
               </tr>
+            } @empty {
+              @if (list.loading()) {
+                @for (i of [1, 2, 3, 4, 5]; track i) {
+                  <tr kcSkeleton [cols]="7" [i]="i"></tr>
+                }
+              } @else {
+                <tr>
+                  <td colspan="7" class="py-14 text-center">
+                    <span class="block font-medium text-kc-ink">No bookings found</span>
+                    <span class="mt-1 block text-sm text-kc-muted">Try another search or clear the filters.</span>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>
@@ -281,7 +354,7 @@ export class BookingsListComponent implements OnInit {
   readonly dateParam = input<string>('', { alias: 'date' });
   readonly driverParam = input<string>('', { alias: 'driver' });
 
-  private readonly db = inject(AdminDbService);
+  protected readonly db = inject(AdminDbService);
   protected readonly statuses = BOOKING_STATUSES;
   protected readonly types = BOOKING_TYPES;
   protected readonly day = day;

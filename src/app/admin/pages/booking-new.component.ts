@@ -4,7 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { PlaceInputComponent } from '../../features/booking/place-input.component';
 import { AdminDbService } from '../core/admin-db.service';
-import { BOOKING_TYPES, CAR_TYPES, rs, todayIst } from '../core/format';
+import { BOOKING_TYPES, CAR_TYPES, rs, to12h, todayIst } from '../core/format';
 import { ToastService } from '../core/toast.service';
 
 type BookingType = 'oneway' | 'round-trip' | 'local-rental';
@@ -39,11 +39,6 @@ interface RoundTrip {
 const key = (car: Car) => car.toLowerCase() as 'hatchback' | 'sedan' | 'suv';
 
 /** 'HH:mm' → '6:30 PM' (the format every message and old record uses). */
-function to12h(v: string): string {
-  const [h, m] = v.split(':').map(Number);
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-}
-
 @Component({
   selector: 'kc-admin-booking-new',
   imports: [FormsModule, RouterLink, PlaceInputComponent],

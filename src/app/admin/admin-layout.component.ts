@@ -1,5 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  NavigationStart,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 
 import { LogoComponent } from '../shared/components/logo/logo.component';
 import { AdminDbService } from './core/admin-db.service';
@@ -210,6 +219,10 @@ const NAV: NavItem[] = [
       </main>
     </div>
 
+    @if (db.busy() || navigating()) {
+      <div class="kc-topbar" role="progressbar" aria-label="Loading"></div>
+    }
+
     <div class="fixed right-4 bottom-4 z-[60] flex flex-col gap-2" aria-live="polite">
       @for (t of toast.items(); track t.id) {
         <div
@@ -235,6 +248,8 @@ export class AdminLayoutComponent {
   private readonly router = inject(Router);
   protected readonly icons = ICONS;
   protected readonly open = signal(false);
+  /** True while the next admin page's code is downloading. */
+  protected readonly navigating = signal(false);
   protected readonly nav = computed(() => NAV.filter((n) => !n.admin || this.db.isAdmin()));
   protected readonly initials = computed(
     () =>
@@ -250,6 +265,9 @@ export class AdminLayoutComponent {
   constructor() {
     // close the phone menu after choosing a page
     this.router.events.subscribe((e) => {
+      if (e instanceof NavigationStart) this.navigating.set(true);
+      if (e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError)
+        this.navigating.set(false);
       if (e instanceof NavigationEnd) this.open.set(false);
     });
   }

@@ -24,6 +24,20 @@ export class AdminDbService {
   readonly name = signal('');
   readonly email = computed(() => this.session()?.user.email ?? '');
 
+  /** Requests to the database or the API that have not answered yet (drives the top loading bar). */
+  private readonly inflight = signal(0);
+  readonly busy = computed(() => this.inflight() > 0);
+
+  /** fetch that counts open requests, so every load and save shows the loading bar. */
+  private readonly track: typeof fetch = async (input, init) => {
+    this.inflight.update((n) => n + 1);
+    try {
+      return await fetch(input, init);
+    } finally {
+      this.inflight.update((n) => Math.max(0, n - 1));
+    }
+  };
+
   /** The Supabase client (created once, on first use). */
   db(): Promise<SupabaseClient> {
     this.client ??= import('@supabase/supabase-js').then(({ createClient }) => {
@@ -33,6 +47,7 @@ export class AdminDbService {
           autoRefreshToken: true,
           storageKey: 'kc-admin-auth',
         },
+        global: { fetch: this.track },
       });
       c.auth.onAuthStateChange((_event, s) => {
         this.session.set(s);
@@ -85,7 +100,7 @@ export class AdminDbService {
 
   /** POST to kitecab-backend as the admin (WhatsApp resend, payment links). */
   async api<T = Record<string, unknown>>(path: string, body: unknown): Promise<T> {
-    const res = await fetch(`${environment.apiUrl}${path}`, {
+    const res = await this.track(`${environment.apiUrl}${path}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -6,6 +6,7 @@ import { PagedList, ok, searchTerm, toPage } from '../core/paged-list';
 import { ToastService } from '../core/toast.service';
 import { PageHeadComponent } from '../ui/page-head.component';
 import { PagerComponent } from '../ui/pager.component';
+import { SkeletonRowComponent } from '../ui/skeleton-row.component';
 import { SearchBoxComponent } from '../ui/search-box.component';
 
 interface Row {
@@ -28,7 +29,7 @@ const slugify = (s: string) =>
 /** Places. Switching one off hides every route from or to it on the website. */
 @Component({
   selector: 'kc-admin-locations',
-  imports: [FormsModule, PageHeadComponent, PagerComponent, SearchBoxComponent],
+  imports: [SkeletonRowComponent, FormsModule, PageHeadComponent, PagerComponent, SearchBoxComponent],
   template: `
     <kc-page-head
       title="Locations"
@@ -147,16 +148,18 @@ const slugify = (s: string) =>
                 </td>
               </tr>
             } @empty {
-              <tr>
-                <td colspan="4" class="py-14 text-center">
-                  @if (list.loading()) {
-                    <span class="text-kc-muted">Loading…</span>
-                  } @else {
+              @if (list.loading()) {
+                @for (i of [1, 2, 3, 4, 5]; track i) {
+                  <tr kcSkeleton [cols]="4" [i]="i"></tr>
+                }
+              } @else {
+                <tr>
+                  <td colspan="4" class="py-14 text-center">
                     <span class="block font-medium text-kc-ink">No places found</span>
                     <span class="mt-1 block text-sm text-kc-muted">Add it above if it is new.</span>
-                  }
-                </td>
-              </tr>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>
