@@ -93,7 +93,7 @@ const CHART_H = 160;
         </div>
         <div class="flex flex-wrap gap-2">
           <a
-            routerLink="/admin/bookings/new"
+            routerLink="/kc-admin-0/bookings/new"
             class="inline-flex h-11 items-center gap-2 rounded-xl bg-kc-yellow px-4 text-sm font-semibold text-kc-night shadow-[0_8px_20px_-10px_rgba(252,185,36,0.9)] transition hover:-translate-y-px hover:bg-kc-yellow-dark"
           >
             <svg
@@ -110,7 +110,7 @@ const CHART_H = 160;
             New booking
           </a>
           <a
-            routerLink="/admin/enquiries"
+            routerLink="/kc-admin-0/enquiries"
             class="inline-flex h-11 items-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15"
           >
             Leads
@@ -444,7 +444,7 @@ const CHART_H = 160;
     <section class="kc-adm-card mt-8 overflow-hidden" aria-labelledby="up-h">
       <div class="flex items-center justify-between border-b border-kc-line px-5 py-3.5">
         <h2 id="up-h" class="font-semibold">Pickups today and tomorrow</h2>
-        <a routerLink="/admin/bookings" class="text-sm font-medium text-kc-teal hover:underline">All bookings →</a>
+        <a routerLink="/kc-admin-0/bookings" class="text-sm font-medium text-kc-teal hover:underline">All bookings →</a>
       </div>
       <div class="overflow-x-auto">
         <table class="kc-adm-table">
@@ -462,7 +462,7 @@ const CHART_H = 160;
             @for (b of upcoming(); track b.id) {
               <tr>
                 <td class="whitespace-nowrap">
-                  <a class="font-semibold text-kc-teal hover:underline" [routerLink]="['/admin/bookings', b.id]"
+                  <a class="font-semibold text-kc-teal hover:underline" [routerLink]="['/kc-admin-0/bookings', b.id]"
                     >#{{ b.id }}</a
                   >
                   <span class="block text-sm">{{ day(b.pickup_date) }} · {{ b.pickup_time }}</span>
@@ -483,7 +483,7 @@ const CHART_H = 160;
                   } @else {
                     <a
                       class="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
-                      [routerLink]="['/admin/bookings', b.id]"
+                      [routerLink]="['/kc-admin-0/bookings', b.id]"
                       >Assign driver</a
                     >
                   }
@@ -551,7 +551,7 @@ export class DashboardComponent {
       {
         n: t.leads_due ?? 0,
         label: 'Leads to call now',
-        link: '/admin/enquiries',
+        link: '/kc-admin-0/enquiries',
         query: {},
         tone: 'bg-amber-100 text-amber-800',
         icon: ICON.phone,
@@ -559,7 +559,7 @@ export class DashboardComponent {
       {
         n: t.pickups_no_driver,
         label: 'Today’s trips without a driver',
-        link: '/admin/bookings',
+        link: '/kc-admin-0/bookings',
         query: { date: this.todayIso, driver: 'none' },
         tone: 'bg-red-100 text-red-700',
         icon: ICON.steering,
@@ -567,7 +567,7 @@ export class DashboardComponent {
       {
         n: Math.max(0, (s?.needs_driver ?? 0) - t.pickups_no_driver),
         label: 'Upcoming trips without a driver',
-        link: '/admin/bookings',
+        link: '/kc-admin-0/bookings',
         query: { driver: 'none' },
         tone: 'bg-sky-100 text-sky-800',
         icon: ICON.calendar,
@@ -575,7 +575,7 @@ export class DashboardComponent {
       {
         n: s?.advance.pending_n ?? 0,
         label: 'Payment links not paid yet',
-        link: '/admin/payments',
+        link: '/kc-admin-0/payments',
         query: { status: 'PENDING' },
         tone: 'bg-violet-100 text-violet-800',
         icon: ICON.wallet,

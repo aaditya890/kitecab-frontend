@@ -128,7 +128,7 @@ const ACTION_STYLE: Record<string, string> = {
                     } @else if (a.entity === 'booking') {
                       <a
                         class="font-medium text-kc-ink tabular-nums hover:text-kc-teal"
-                        [routerLink]="['/admin/bookings', a.entity_id]"
+                        [routerLink]="['/kc-admin-0/bookings', a.entity_id]"
                         >Booking #{{ a.entity_id }}</a
                       >
                     } @else if (a.entity === 'enquiry') {

@@ -113,7 +113,7 @@ import { AdminDbService } from './core/admin-db.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminLoginComponent {
-  readonly next = input<string>('/admin');
+  readonly next = input<string>('/kc-admin-0');
 
   private readonly db = inject(AdminDbService);
   private readonly router = inject(Router);
@@ -138,7 +138,7 @@ export class AdminLoginComponent {
       this.error.set(err);
       return;
     }
-    const next = this.next()?.startsWith('/admin') ? this.next() : '/admin';
+    const next = this.next()?.startsWith('/kc-admin-0') ? this.next() : '/kc-admin-0';
     await this.router.navigateByUrl(next);
   }
 }

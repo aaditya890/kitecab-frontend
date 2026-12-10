@@ -65,7 +65,7 @@ const COLS =
           </svg>
           Export CSV
         </button>
-        <a routerLink="/admin/bookings/new" class="kc-adm-btn-primary h-10">+ New booking</a>
+        <a routerLink="/kc-admin-0/bookings/new" class="kc-adm-btn-primary h-10">+ New booking</a>
       </div>
     </div>
 
@@ -397,7 +397,7 @@ export class BookingsListComponent implements OnInit {
   }
 
   protected open(id: number): void {
-    void this.router.navigate(['/admin/bookings', id]);
+    void this.router.navigate(['/kc-admin-0/bookings', id]);
   }
 
   /** Booked time without the year when it is this year: "8 Nov, 12:54 PM". */

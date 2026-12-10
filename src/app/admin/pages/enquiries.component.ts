@@ -354,7 +354,7 @@ const SOURCE_LABEL: Record<string, string> = {
                     } @else if (e.booking_id) {
                       <a
                         class="inline-flex items-center gap-1 rounded-full bg-kc-teal/10 px-2.5 py-1 text-xs font-semibold text-kc-teal tabular-nums hover:bg-kc-teal hover:text-white"
-                        [routerLink]="['/admin/bookings', e.booking_id]"
+                        [routerLink]="['/kc-admin-0/bookings', e.booking_id]"
                         (click)="$event.stopPropagation()"
                         >#{{ e.booking_id }} →</a
                       >
@@ -459,11 +459,11 @@ const SOURCE_LABEL: Record<string, string> = {
           }
           <div class="mt-3 flex flex-wrap gap-2">
             @if (e.booking_id) {
-              <a class="kc-adm-btn-primary" [routerLink]="['/admin/bookings', e.booking_id]"
+              <a class="kc-adm-btn-primary" [routerLink]="['/kc-admin-0/bookings', e.booking_id]"
                 >Open booking #{{ e.booking_id }}</a
               >
             } @else {
-              <a class="kc-adm-btn-primary" routerLink="/admin/bookings/new" [queryParams]="bookingParams(e)"
+              <a class="kc-adm-btn-primary" routerLink="/kc-admin-0/bookings/new" [queryParams]="bookingParams(e)"
                 >Create booking</a
               >
             }
@@ -804,7 +804,7 @@ export class EnquiriesComponent {
     this.saving.set(false);
     if (!done) return;
     if (outcome === 'booked' && !e.booking_id) {
-      await this.router.navigate(['/admin/bookings/new'], {
+      await this.router.navigate(['/kc-admin-0/bookings/new'], {
         queryParams: this.bookingParams(e),
       });
       return;

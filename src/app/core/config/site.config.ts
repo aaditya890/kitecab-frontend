@@ -60,7 +60,7 @@ export const SITE = {
     /** Vector mark (any size). Raster badge for places that need PNG (invoice, social). */
     logo: '/assets/brand/kitecab-mark.svg',
     logoPng: '/assets/logo-badge.png',
-    ogDefault: '/assets/og-kitecab.jpg',
+    ogDefault: '/assets/og-kitecab-2.jpg',
   },
 
   social: {

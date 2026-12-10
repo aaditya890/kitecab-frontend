@@ -8,7 +8,7 @@ export const adminGuard: CanActivateFn = async (_route, state) => {
   const db = inject(AdminDbService);
   const router = inject(Router);
   if (db.isStaff() || (await db.check())) return true;
-  return router.createUrlTree(['/admin/login'], {
+  return router.createUrlTree(['/kc-admin-0/login'], {
     queryParams: { next: state.url },
   });
 };
@@ -17,5 +17,5 @@ export const adminGuard: CanActivateFn = async (_route, state) => {
 export const adminOnlyGuard: CanActivateFn = async () => {
   const db = inject(AdminDbService);
   if (!db.isStaff()) await db.check();
-  return db.isAdmin() || inject(Router).createUrlTree(['/admin']);
+  return db.isAdmin() || inject(Router).createUrlTree(['/kc-admin-0']);
 };

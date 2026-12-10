@@ -1,10 +1,10 @@
 /** Contact details shown on the website. Defaults come from site.config.ts; admin can override them in Settings. */
 export interface ContactInfo {
-  /** E.164, e.g. +919009611602 */
+  /** E.164, e.g. +916263676216 */
   phone: string;
-  /** Human format, e.g. +91 90096 11602 */
+  /** Human format, e.g. +91 62636 76216 */
   phoneDisplay: string;
-  /** Digits with country code, e.g. 919009611602 */
+  /** Digits with country code, e.g. 916263676216 */
   whatsapp: string;
   email: string;
   address: {

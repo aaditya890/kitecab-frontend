@@ -198,7 +198,7 @@ const SORTS: { key: Sort; label: string }[] = [
             <h3 class="text-sm font-semibold">Trips</h3>
             <a
               class="text-sm font-medium text-kc-teal hover:underline"
-              routerLink="/admin/bookings/new"
+              routerLink="/kc-admin-0/bookings/new"
               [queryParams]="{ mobile: c.mobile }"
               >+ New booking</a
             >
@@ -207,7 +207,7 @@ const SORTS: { key: Sort; label: string }[] = [
             @for (t of trips(); track t.id) {
               <li>
                 <a
-                  [routerLink]="['/admin/bookings', t.id]"
+                  [routerLink]="['/kc-admin-0/bookings', t.id]"
                   class="block rounded-xl px-2 py-2.5 transition hover:bg-kc-surface"
                   [class.opacity-60]="t.status === 'cancelled'"
                 >

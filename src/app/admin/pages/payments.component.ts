@@ -121,7 +121,7 @@ const STATUSES = ['PAID', 'PENDING', 'EXPIRED', 'CANCELLED', 'FAILED'] as const;
                 <td class="whitespace-nowrap">
                   <a
                     class="font-semibold text-kc-ink tabular-nums hover:text-kc-teal"
-                    [routerLink]="['/admin/bookings', p.booking_id]"
+                    [routerLink]="['/kc-admin-0/bookings', p.booking_id]"
                     (click)="$event.stopPropagation()"
                     >#{{ p.booking_id }}</a
                   >
@@ -253,7 +253,7 @@ export class PaymentsComponent implements OnInit {
   }
 
   protected open(id: number): void {
-    void this.router.navigate(['/admin/bookings', id]);
+    void this.router.navigate(['/kc-admin-0/bookings', id]);
   }
 
   /** Time without the year when it is this year. */

@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { PlaceInputComponent } from '../../features/booking/place-input.component';
 import { AdminDbService } from '../core/admin-db.service';
 import { BOOKING_TYPES, CAR_TYPES, rs, to12h, todayIst } from '../core/format';
+import { splitCoPassengers } from '../core/invoice';
 import { ToastService } from '../core/toast.service';
 
 type BookingType = 'oneway' | 'round-trip' | 'local-rental';
@@ -43,7 +44,7 @@ const key = (car: Car) => car.toLowerCase() as 'hatchback' | 'sedan' | 'suv';
   selector: 'kc-admin-booking-new',
   imports: [FormsModule, RouterLink, PlaceInputComponent],
   template: `
-    <a routerLink="/admin/bookings" class="text-sm text-kc-teal hover:underline">← All bookings</a>
+    <a routerLink="/kc-admin-0/bookings" class="text-sm text-kc-teal hover:underline">← All bookings</a>
     <h1 class="kc-adm-h1 mt-2">New booking</h1>
     <p class="text-sm text-kc-muted">
       For phone, WhatsApp and walk-in customers. The fare comes from your price list; change it only if you agreed a
@@ -200,6 +201,16 @@ const key = (car: Car) => car.toLowerCase() as 'hatchback' | 'sedan' | 'suv';
               ><span class="kc-adm-label">Passengers</span
               ><input class="kc-adm-input w-full" name="pax" type="number" min="1" max="20" [(ngModel)]="passengers"
             /></label>
+            <label class="text-sm sm:col-span-2"
+              ><span class="kc-adm-label">Other passengers (optional, one name per line)</span
+              ><textarea
+                class="kc-adm-input w-full"
+                name="co"
+                rows="2"
+                placeholder="Names printed under the customer on the invoice"
+                [(ngModel)]="coPassengers"
+              ></textarea>
+            </label>
           </div>
         </section>
 
@@ -300,7 +311,7 @@ const key = (car: Car) => car.toLowerCase() as 'hatchback' | 'sedan' | 'suv';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BookingNewComponent implements OnInit {
-  // pre-fill from a lead: /admin/bookings/new?enquiry=12&pickup=Raipur&drop=Bilaspur&mobile=...
+  // pre-fill from a lead: /kc-admin-0/bookings/new?enquiry=12&pickup=Raipur&drop=Bilaspur&mobile=...
   readonly enquiryParam = input('', { alias: 'enquiry' });
   readonly typeParam = input('', { alias: 'type' });
   readonly pickupParam = input('', { alias: 'pickup' });
@@ -341,6 +352,7 @@ export class BookingNewComponent implements OnInit {
   protected name = '';
   protected email = '';
   protected passengers = 1;
+  protected coPassengers = '';
   protected date = '';
   protected time = '';
   protected address = '';
@@ -438,6 +450,7 @@ export class BookingNewComponent implements OnInit {
     this.name = b.customer_name;
     this.email = b.email ?? '';
     this.passengers = b.passengers;
+    this.coPassengers = b.co_passengers ?? '';
     this.address = b.pickup_address;
     this.source = 'repeat';
     await this.setMobile(b.mobile);
@@ -540,6 +553,7 @@ export class BookingNewComponent implements OnInit {
           mobile: this.mobile(),
           email: this.email.trim() || null,
           passengers: Math.min(20, Math.max(1, Math.round(Number(this.passengers) || 1))),
+          co_passengers: splitCoPassengers(this.coPassengers).join('\n') || null,
           pickup_address: this.address.trim(),
           pickup_date: this.date,
           pickup_time: to12h(this.time),
@@ -555,7 +569,7 @@ export class BookingNewComponent implements OnInit {
       this.toast.ok(`Booking #${res.data.id} created`);
       this.sending.set(true);
       await this.notify(res.data.id, this.advance() > 0);
-      await this.router.navigate(['/admin/bookings', res.data.id]);
+      await this.router.navigate(['/kc-admin-0/bookings', res.data.id]);
     } catch (e) {
       this.toast.error(e);
     } finally {

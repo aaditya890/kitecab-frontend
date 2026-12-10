@@ -6,7 +6,7 @@ import { SiteSettingsService } from '../../core/services/site-settings.service';
 import { AdminDbService } from '../core/admin-db.service';
 import { PlaceInputComponent } from '../../features/booking/place-input.component';
 import { BOOKING_TYPES, CAR_TYPES, ago, day, rs, stamp, to12h, to24h, typeLabel, val } from '../core/format';
-import { downloadInvoice, type InvoiceBooking } from '../core/invoice';
+import { downloadInvoice, splitCoPassengers, type InvoiceBooking } from '../core/invoice';
 import { ok } from '../core/paged-list';
 import { ToastService } from '../core/toast.service';
 import { BadgeComponent } from '../ui/badge.component';
@@ -89,6 +89,7 @@ interface EditForm {
   mobile: string;
   email: string;
   passengers: number;
+  co_passengers: string;
   fare: number;
   advance_amount: number | null;
   admin_notes: string;
@@ -120,7 +121,7 @@ const ACTION_LABEL: Record<string, string> = {
   selector: 'kc-admin-booking-detail',
   imports: [FormsModule, RouterLink, BadgeComponent, ContactActionsComponent, PlaceInputComponent],
   template: `
-    <a routerLink="/admin/bookings" class="text-sm text-kc-teal hover:underline">← All bookings</a>
+    <a routerLink="/kc-admin-0/bookings" class="text-sm text-kc-teal hover:underline">← All bookings</a>
 
     @if (b(); as b) {
       <!-- header -->
@@ -145,7 +146,9 @@ const ACTION_LABEL: Record<string, string> = {
         <div class="flex flex-wrap gap-2">
           <button type="button" class="kc-adm-btn" (click)="copyDetails()">Copy details</button>
           <button type="button" class="kc-adm-btn" (click)="invoice()" [disabled]="busy()">Invoice PDF</button>
-          <a class="kc-adm-btn" [routerLink]="['/admin/bookings/new']" [queryParams]="{ copy: b.id }">Book again</a>
+          <a class="kc-adm-btn" [routerLink]="['/kc-admin-0/bookings/new']" [queryParams]="{ copy: b.id }"
+            >Book again</a
+          >
         </div>
       </div>
 
@@ -202,6 +205,9 @@ const ACTION_LABEL: Record<string, string> = {
             <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-kc-surface p-3">
               <div>
                 <p class="font-medium">{{ b.customer_name }}</p>
+                @for (n of coNames(); track $index) {
+                  <p class="font-medium">{{ n }}</p>
+                }
                 @if (val(b.email)) {
                   <p class="text-xs text-kc-muted">{{ b.email }}</p>
                 }
@@ -377,6 +383,10 @@ const ACTION_LABEL: Record<string, string> = {
                       ><span class="kc-adm-label">Passengers</span
                       ><input class="kc-adm-input w-full" type="number" min="1" max="20" [(ngModel)]="edit.passengers"
                     /></label>
+                    <label class="text-sm sm:col-span-2"
+                      ><span class="kc-adm-label">Other passengers (one name per line, shown on the invoice)</span
+                      ><textarea class="kc-adm-input w-full" rows="2" [(ngModel)]="edit.co_passengers"></textarea>
+                    </label>
                   </div>
 
                   <p class="mt-5 text-sm font-semibold">Money and notes</p>
@@ -608,7 +618,7 @@ const ACTION_LABEL: Record<string, string> = {
               <p class="mt-2 text-xs text-kc-muted">
                 No approved drivers yet.
                 @if (db.isAdmin()) {
-                  <a routerLink="/admin/drivers" class="text-kc-teal hover:underline">Add drivers</a>
+                  <a routerLink="/kc-admin-0/drivers" class="text-kc-teal hover:underline">Add drivers</a>
                 }
               </p>
             }
@@ -922,6 +932,7 @@ export class BookingDetailComponent implements OnInit {
       .filter((p) => p.status === 'PAID')
       .reduce((s, p) => s + (p.amount_paid ?? p.advance_amount), 0),
   );
+  protected readonly coNames = computed(() => splitCoPassengers(this.b()?.co_passengers));
   protected readonly hasOpenLink = computed(() => this.payments().some((p) => p.status === 'PENDING'));
   protected readonly balanceDue = computed(() => Math.max(0, (this.b()?.fare ?? 0) - this.paid()));
   protected readonly currentDriver = computed(() => this.drivers().find((d) => d.id === this.b()?.driver_id) ?? null);
@@ -1097,6 +1108,7 @@ export class BookingDetailComponent implements OnInit {
       mobile: b.mobile,
       email: b.email ?? '',
       passengers: b.passengers,
+      co_passengers: b.co_passengers ?? '',
       fare: b.fare,
       advance_amount: b.advance_amount,
       admin_notes: b.admin_notes ?? '',
@@ -1210,6 +1222,7 @@ export class BookingDetailComponent implements OnInit {
         customer_id: customerId,
         email: e.email?.trim() || null,
         passengers: Math.min(20, Math.max(1, Math.round(Number(e.passengers) || 1))),
+        co_passengers: splitCoPassengers(e.co_passengers).join('\n') || null,
         fare,
         advance_amount: advance,
         admin_notes: e.admin_notes?.trim() || null,
@@ -1276,7 +1289,7 @@ export class BookingDetailComponent implements OnInit {
       });
     }, `Booking #${id} deleted`);
     this.busy.set(false);
-    if (okay) void this.router.navigate(['/admin/bookings']);
+    if (okay) void this.router.navigate(['/kc-admin-0/bookings']);
   }
 
   protected complete(): void {

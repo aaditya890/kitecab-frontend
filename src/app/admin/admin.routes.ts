@@ -15,7 +15,7 @@ const page = (load: () => Promise<unknown>) => ({
   loadComponent: load as never,
 });
 
-/** /admin/* — rendered in the browser only (RenderMode.Client), never prerendered. */
+/** /kc-admin-0/* — rendered in the browser only (RenderMode.Client), never prerendered. */
 export const ADMIN_ROUTES: Routes = [
   {
     path: 'login',

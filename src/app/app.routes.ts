@@ -7,9 +7,9 @@ const service = () => import('./features/services/service-page.component').then(
 const city = () => import('./features/cities/city-page.component').then((m) => m.CityPageComponent);
 
 export const routes: Routes = [
-  // Admin panel: own layout, browser-only, its code loads only when /admin is opened.
+  // Admin panel: own layout, browser-only, its code loads only when /kc-admin-0 is opened.
   {
-    path: 'admin',
+    path: 'kc-admin-0',
     loadChildren: () => import('./admin/admin.routes').then((m) => m.ADMIN_ROUTES),
   },
   {

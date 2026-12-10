@@ -7,7 +7,7 @@ Angular 21 · zoneless · signals · Tailwind CSS 4 · Vitest. No UI library.
 
 ```bash
 npm install
-npm start          # http://localhost:4200  (website + /admin)
+npm start          # http://localhost:4200  (website + /kc-admin-0)
 npm test           # unit tests
 npm run build      # static site + sitemap.xml → dist/kitecab-frontend/browser
 ```

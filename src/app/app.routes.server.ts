@@ -8,11 +8,11 @@ import { TOWNS } from './data/towns';
  * How each URL is built. The site is hosted as static files on S3, so public
  * pages are prerendered to HTML at build time (best for SEO and speed).
  * Admin pages use RenderMode.Client — no SEO needed; CloudFront serves
- * index.csr.html for /admin/* (see README).
+ * index.csr.html for /kc-admin-0/* (see README).
  */
 export const serverRoutes: ServerRoute[] = [
-  { path: 'admin', renderMode: RenderMode.Client },
-  { path: 'admin/**', renderMode: RenderMode.Client },
+  { path: 'kc-admin-0', renderMode: RenderMode.Client },
+  { path: 'kc-admin-0/**', renderMode: RenderMode.Client },
   {
     path: 'taxi/:slug',
     renderMode: RenderMode.Prerender,

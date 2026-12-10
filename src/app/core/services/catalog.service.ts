@@ -72,6 +72,13 @@ export class CatalogService {
       });
   }
 
+  /** What the customer typed, matched to our list's spelling when it is one of our places ("raipur " -> "Raipur"). */
+  canonical(name: string): string {
+    const t = name.trim().replace(/\s+/g, ' ');
+    const key = t.toLowerCase();
+    return this.locations().find((l) => l.toLowerCase() === key) ?? t;
+  }
+
   isLocation(name: string): boolean {
     return this.locations().includes(name);
   }

@@ -46,49 +46,49 @@ const ICONS: Record<string, string> = {
 const NAV: NavItem[] = [
   {
     label: 'Dashboard',
-    path: '/admin',
+    path: '/kc-admin-0',
     icon: 'home',
     exact: true,
     section: 'Daily work',
   },
-  { label: 'Enquiries / leads', path: '/admin/enquiries', icon: 'phone' },
-  { label: 'Bookings', path: '/admin/bookings', icon: 'car', exact: true },
+  { label: 'Enquiries / leads', path: '/kc-admin-0/enquiries', icon: 'phone' },
+  { label: 'Bookings', path: '/kc-admin-0/bookings', icon: 'car', exact: true },
   {
     label: 'New booking',
-    path: '/admin/bookings/new',
+    path: '/kc-admin-0/bookings/new',
     icon: 'plus',
     exact: true,
   },
-  { label: 'Customers', path: '/admin/customers', icon: 'users' },
-  { label: 'Payments', path: '/admin/payments', icon: 'wallet' },
-  { label: 'Activity log', path: '/admin/activity', icon: 'list' },
+  { label: 'Customers', path: '/kc-admin-0/customers', icon: 'users' },
+  { label: 'Payments', path: '/kc-admin-0/payments', icon: 'wallet' },
+  { label: 'Activity log', path: '/kc-admin-0/activity', icon: 'list' },
   {
     label: 'Staff & performance',
-    path: '/admin/staff',
+    path: '/kc-admin-0/staff',
     icon: 'chart',
     admin: true,
     section: 'Manage',
   },
   {
     label: 'Drivers & cars',
-    path: '/admin/drivers',
+    path: '/kc-admin-0/drivers',
     icon: 'steering',
     admin: true,
   },
   {
     label: 'Routes & fares',
-    path: '/admin/routes',
+    path: '/kc-admin-0/routes',
     icon: 'route',
     admin: true,
   },
-  { label: 'Locations', path: '/admin/locations', icon: 'pin', admin: true },
+  { label: 'Locations', path: '/kc-admin-0/locations', icon: 'pin', admin: true },
   {
     label: 'Rental & round trip',
-    path: '/admin/rates',
+    path: '/kc-admin-0/rates',
     icon: 'clock',
     admin: true,
   },
-  { label: 'Settings', path: '/admin/settings', icon: 'gear', admin: true },
+  { label: 'Settings', path: '/kc-admin-0/settings', icon: 'gear', admin: true },
 ];
 
 @Component({
@@ -274,6 +274,6 @@ export class AdminLayoutComponent {
 
   protected async logout(): Promise<void> {
     await this.db.logout();
-    await this.router.navigateByUrl('/admin/login');
+    await this.router.navigateByUrl('/kc-admin-0/login');
   }
 }

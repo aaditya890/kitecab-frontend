@@ -21,6 +21,8 @@ export interface InvoiceBooking {
   mobile: string;
   email: string | null;
   passengers: number;
+  /** Other people travelling, one name per line (office only). */
+  co_passengers?: string | null;
   pickup_address: string;
   pickup_date: string;
   pickup_time: string;
@@ -142,9 +144,13 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
   // ---------- billed to + booking cards ----------
   let y = 50;
   const cardW = (W - M * 2 - 6) / 2;
+  // other passengers print under the customer's name, one per line in the same style (up to 4),
+  // so both cards grow to fit
+  const coNames = splitCoPassengers(b.co_passengers).map(clean).filter(Boolean).slice(0, 4);
+  const cardH = 34 + coNames.length * 6;
   const card = (cx: number, title: string, lines: [string, string][]) => {
     fill(SURFACE);
-    doc.roundedRect(cx, y, cardW, 34, 2.5, 2.5, 'F');
+    doc.roundedRect(cx, y, cardW, cardH, 2.5, 2.5, 'F');
     ink(TEAL);
     font('bold', 8);
     doc.text(title, cx + 5, y + 7);
@@ -158,6 +164,12 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
       font(k === '' ? 'bold' : 'normal', k === '' ? 11 : 9);
       doc.text(doc.splitTextToSize(v, cardW - 30)[0], cx + (k === '' ? 5 : 27), ly);
       ly += k === '' ? 6.5 : 5.2;
+      if (k === '' && title === 'BILLED TO') {
+        for (const n of coNames) {
+          doc.text(doc.splitTextToSize(n, cardW - 10)[0], cx + 5, ly - 0.5);
+          ly += 6;
+        }
+      }
     }
   };
   card(M, 'BILLED TO', [
@@ -173,7 +185,7 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
   ]);
 
   // ---------- route ----------
-  y += 42;
+  y += cardH + 8;
   const rental = b.booking_type === 'local-rental';
   stroke(LINE);
   doc.setLineWidth(0.3);
@@ -339,4 +351,12 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
     .trim()
     .replace(/\s+/g, '-');
   doc.save(`KiteCab-${invoiceNo}-${safe || 'invoice'}.pdf`);
+}
+
+/** "Ravi\nSita, Mohan" -> ["Ravi", "Sita", "Mohan"] (one name per line or comma). */
+export function splitCoPassengers(v: string | null | undefined): string[] {
+  return (v ?? '')
+    .split(/[\n,]+/)
+    .map((x) => x.trim().replace(/\s+/g, ' '))
+    .filter(Boolean);
 }

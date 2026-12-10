@@ -86,6 +86,8 @@ export class BookingWidgetComponent implements OnInit {
   protected readonly mobile = signal('');
   protected readonly searchTried = signal(false);
   protected readonly searchError = signal('');
+  /** Set when there is no online fare for what was typed: the enquiry is saved and the office calls back. */
+  protected readonly noFare = signal<{ trip: string; mobile: string } | null>(null);
 
   // ---- result + details ----------------------------------------------------
   protected readonly step = signal<Step>('search');
@@ -102,7 +104,11 @@ export class BookingWidgetComponent implements OnInit {
   protected readonly submitError = signal('');
   protected readonly result = signal<BookingResponse | null>(null);
 
-  protected readonly dropOptions = computed(() => this.catalog.destinations(this.pickup()));
+  /** Drop suggestions: where we go from this pickup, or every place when the pickup isn't one of ours. */
+  protected readonly dropOptions = computed(() => {
+    const d = this.catalog.destinations(this.catalog.canonical(this.pickup()));
+    return d.length ? d : this.catalog.locations();
+  });
   protected readonly selectedFare = computed(() => {
     const q = this.quote();
     const c = this.car();
@@ -112,9 +118,9 @@ export class BookingWidgetComponent implements OnInit {
   protected readonly errors = computed(() => {
     const t = this.type();
     const e: Record<string, string> = {};
-    if (!this.catalog.isLocation(this.pickup())) e['pickup'] = 'Choose your pickup place from the list';
-    if (t !== 'local-rental' && !this.dropOptions().includes(this.drop()))
-      e['drop'] = 'Choose a drop place from the list';
+    // Any place may be typed (a village we don't list yet still reaches the office as a lead).
+    if (this.pickup().trim().length < 2) e['pickup'] = 'Enter your pickup place';
+    if (t !== 'local-rental' && this.drop().trim().length < 2) e['drop'] = 'Enter your drop place';
     if (t === 'round-trip') {
       if (!this.waitingTime()) e['waiting'] = 'Choose how long the cab should wait';
       const km = Number(this.approxKm());
@@ -168,28 +174,42 @@ export class BookingWidgetComponent implements OnInit {
     event.preventDefault();
     this.searchTried.set(true);
     this.searchError.set('');
-    if (!this.catalog.ready()) {
+    this.noFare.set(null);
+    if (Object.keys(this.errors()).length) return;
+
+    // Our spelling for places we know, so "raipur" finds the Raipur fares.
+    this.pickup.set(this.catalog.canonical(this.pickup()));
+    if (this.type() !== 'local-rental') this.drop.set(this.catalog.canonical(this.drop()));
+
+    if (!this.catalog.ready() && !this.catalog.failed()) {
       this.searchError.set('Fares are still loading. Please try again in a moment.');
       return;
     }
-    if (Object.keys(this.errors()).length) return;
+    const quote = this.catalog.ready() ? this.buildQuote() : null;
+    const t = this.type();
+    const pkg = this.catalog.rentals().find((p) => String(p.id) === this.rentalId());
+    const dropOrPackage =
+      quote?.dropOrPackage ?? (t === 'local-rental' ? (pkg ? rentalLabel(pkg) : 'Local rental') : this.drop());
 
-    const quote = this.buildQuote();
-    if (!quote) {
-      this.searchError.set('We don’t have a fixed fare for this trip yet. Call or WhatsApp us for a quote.');
-      return;
-    }
-
-    // Same conversion and enquiry as the live site's "Check price".
+    // Same conversion and enquiry as the live site's "Check price" — also when we have no
+    // fare for the trip, so the office still gets the lead and calls back.
     this.analytics.trackCheckPrice();
     this.api
       .sendEnquiry({
-        serviceType: quote.type,
-        pickup: quote.pickup,
-        dropOrPackage: quote.dropOrPackage,
+        serviceType: t,
+        pickup: this.pickup(),
+        dropOrPackage,
         mobile: this.mobile(),
       })
       .subscribe({ error: () => undefined });
+
+    if (!quote) {
+      this.noFare.set({
+        trip: t === 'local-rental' ? `${this.pickup()} · ${dropOrPackage}` : `${this.pickup()} → ${this.drop()}`,
+        mobile: this.mobile(),
+      });
+      return;
+    }
 
     this.quote.set(quote);
     this.car.set(null);

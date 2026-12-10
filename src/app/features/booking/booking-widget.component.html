@@ -273,6 +273,27 @@
         @if (searchError()) {
           <p role="alert" class="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{{ searchError() }}</p>
         }
+        @if (noFare(); as nf) {
+          <div role="status" class="mt-4 rounded-xl border border-kc-teal/15 bg-kc-teal/5 p-3.5 text-sm text-kc-ink">
+            <p class="text-kc-muted">
+              No route available for <b class="text-kc-ink">{{ nf.trip }}</b>. We’ll call you shortly.
+            </p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <a
+                class="inline-flex h-9 items-center gap-1.5 rounded-full bg-kc-teal px-4 text-[13px] font-semibold text-white"
+                [href]="settings.telHref()"
+                >Call {{ settings.contact().phoneDisplay }}</a
+              >
+              <a
+                class="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1f9d55] px-4 text-[13px] font-semibold text-white"
+                [href]="settings.whatsappWith('Hi KiteCab, I need a fare for ' + nf.trip + '. My number: ' + nf.mobile)"
+                target="_blank"
+                rel="noopener"
+                >WhatsApp us</a
+              >
+            </div>
+          </div>
+        }
         @if (catalog.failed()) {
           <p role="alert" class="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
             Couldn’t load fares. Check your connection, or call

@@ -135,7 +135,7 @@ interface StaffRow {
       </div>
       <p class="border-t border-kc-line px-4 py-2.5 text-xs text-kc-muted">
         See every action in the
-        <a routerLink="/admin/activity" class="font-medium text-kc-teal hover:underline">activity log</a>.
+        <a routerLink="/kc-admin-0/activity" class="font-medium text-kc-teal hover:underline">activity log</a>.
       </p>
     </div>
 
