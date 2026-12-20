@@ -1,6 +1,7 @@
 /**
  * Booking invoice PDF (A4) — KiteCab brand: teal header with the KC logo,
- * billed-to and trip cards, route, fare table, payment summary, driver, notes.
+ * billed-to and trip cards, route, fare table, total, driver, notes.
+ * The advance / paid-unpaid status is deliberately not printed: the invoice shows the total fare only.
  * Invoice number = booking ID + 5125 (unchanged from the old panel).
  * jsPDF is loaded only when the button is clicked.
  */
@@ -29,14 +30,12 @@ export interface InvoiceBooking {
 }
 
 export interface InvoiceExtras {
-  advancePaid: number;
   phone: string;
   email: string;
   driver?: string | null;
   carNumber?: string | null;
   extraCharges?: number;
   discount?: number;
-  status?: string;
 }
 
 type RGB = [number, number, number];
@@ -47,8 +46,6 @@ const INK: RGB = [23, 32, 31];
 const MUTED: RGB = [90, 102, 101];
 const LINE: RGB = [228, 231, 229];
 const SURFACE: RGB = [246, 246, 243];
-const GREEN: RGB = [21, 119, 58];
-const RED: RGB = [185, 28, 28];
 
 const TYPE_LABEL: Record<string, string> = {
   oneway: 'One way',
@@ -95,9 +92,6 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
   const extra = Math.max(0, x.extraCharges ?? 0);
   const discount = Math.max(0, x.discount ?? 0);
   const total = b.fare + extra;
-  const paid = Math.max(0, x.advancePaid || 0);
-  const balance = Math.max(0, total - paid);
-  const fullyPaid = x.status === 'completed' || balance === 0;
 
   // ---------- header ----------
   fill(TEAL);
@@ -131,15 +125,6 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
   doc.text(`Issued ${longDate(new Date().toISOString())}`, W - M, 28.5, {
     align: 'right',
   });
-
-  // status stamp
-  const stamp = fullyPaid ? 'PAID' : 'BALANCE DUE';
-  font('bold', 8);
-  const sw = doc.getTextWidth(stamp) + 8;
-  fill(fullyPaid ? GREEN : GOLD);
-  doc.roundedRect(W - M - sw, 31, sw, 6, 3, 3, 'F');
-  ink(fullyPaid ? [255, 255, 255] : INK);
-  doc.text(stamp, W - M - sw / 2, 35, { align: 'center' });
 
   // ---------- billed to + booking cards ----------
   let y = 50;
@@ -265,31 +250,24 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
   });
   y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6;
 
-  // ---------- payment summary (right) + driver (left) ----------
-  const sx = W - M - 78;
-  const rows: [string, string, RGB?][] = [
-    ['Total fare', money(total)],
-    ['Advance paid online', paid ? '- ' + money(paid) : money(0), paid ? GREEN : undefined],
-  ];
-  fill(SURFACE);
-  doc.roundedRect(sx, y, 78, 34, 2.5, 2.5, 'F');
-  let ry = y + 8;
-  for (const [k, v, c] of rows) {
-    ink(MUTED);
-    font('normal', 9);
-    doc.text(k, sx + 5, ry);
-    ink(c ?? INK);
-    doc.text(v, sx + 73, ry, { align: 'right' });
-    ry += 6.5;
-  }
-  stroke(LINE);
-  doc.line(sx + 5, ry - 2.5, sx + 73, ry - 2.5);
-  ink(INK);
-  font('bold', 10);
-  doc.text(x.status === 'completed' ? 'Balance paid to driver' : 'Balance to pay driver', sx + 5, ry + 4);
-  ink(fullyPaid ? GREEN : RED);
-  font('bold', 13);
-  doc.text(money(x.status === 'completed' ? total - paid : balance), sx + 73, ry + 4.5, { align: 'right' });
+  // ---------- total (right) + driver (left) ----------
+  // Only the total fare: no advance, no balance, no paid / unpaid stamp.
+  // Teal panel with a gold accent on the left edge, label and amount on one baseline.
+  const boxW = 84;
+  const boxH = 22;
+  const sx = W - M - boxW;
+  fill(TEAL);
+  doc.roundedRect(sx, y, boxW, boxH, 3, 3, 'F');
+  // the accent sits inside the straight part of the left edge, so no gold shows past the corners
+  fill(GOLD);
+  doc.roundedRect(sx, y + 3.6, 2.2, boxH - 7.2, 1.1, 1.1, 'F');
+  const baseline = y + boxH / 2 + 1.9;
+  ink([171, 205, 212]);
+  font('bold', 7.5);
+  doc.text('TOTAL FARE', sx + 9, baseline, { charSpace: 0.6 });
+  ink([255, 255, 255]);
+  font('bold', 16);
+  doc.text(money(total), sx + boxW - 9, baseline, { align: 'right' });
 
   if (clean(x.driver)) {
     ink(TEAL);
@@ -302,7 +280,7 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
     font('normal', 9);
     if (clean(x.carNumber)) doc.text(`Car ${x.carNumber}`, M, y + 18.5);
   }
-  y += 44;
+  y += 32;
 
   // ---------- notes ----------
   ink(TEAL);
@@ -312,7 +290,6 @@ export async function downloadInvoice(b: InvoiceBooking, x: InvoiceExtras): Prom
   font('normal', 8.5);
   const notes = [
     'Fares are fixed for the trip shown. Toll tax, parking and state entry tax are paid as actual.',
-    'The balance is paid to the driver after the trip (cash or UPI).',
     'Please check the details and tell us about any issue within 24 hours.',
     'This is a computer-generated invoice and needs no signature.',
   ];

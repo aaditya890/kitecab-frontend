@@ -183,6 +183,20 @@ const COLS =
                       ><input class="kc-adm-cell-input !h-8 !w-20" type="number" [(ngModel)]="e.distance_km" />
                       km</label
                     >
+                    @if (revLoading()) {
+                      <span class="mt-1.5 block text-xs text-kc-muted">Checking the reverse route…</span>
+                    } @else {
+                      <label class="mt-1.5 flex items-start gap-1.5 text-xs text-kc-muted">
+                        <input type="checkbox" class="mt-0.5 size-3.5 shrink-0 accent-kc-teal" [(ngModel)]="mirror" />
+                        <span>
+                          @if (rev()) {
+                            Also apply to the reverse route ({{ r.drop }} → {{ r.pickup }})
+                          } @else {
+                            Reverse route is not saved — also add it ({{ r.drop }} → {{ r.pickup }})
+                          }
+                        </span>
+                      </label>
+                    }
                   } @else {
                     <span class="kc-adm-pill mt-1">{{ r.distance_km }} km</span>
                   }
@@ -283,6 +297,11 @@ export class RoutesComponent {
   protected readonly busy = signal<number | null>(null);
   protected readonly editId = signal<number | null>(null);
   protected e: Partial<Row> = {};
+  /** The B → A row of the route being edited, if it is saved in the database. */
+  protected readonly rev = signal<Row | null>(null);
+  protected readonly revLoading = signal(false);
+  /** "Also apply to the reverse route" — on by default when that route exists. */
+  protected mirror = false;
   protected readonly places = signal<Place[]>([]);
   protected n: {
     from: number | null;
@@ -326,6 +345,28 @@ export class RoutesComponent {
       suv_price: r.suv_price,
     };
     this.editId.set(r.id);
+    this.rev.set(null);
+    this.mirror = false;
+    void this.loadReverse(r);
+  }
+
+  /** Looks up the B → A row so the edit form knows whether it can mirror the fares. */
+  private async loadReverse(r: Row): Promise<void> {
+    this.revLoading.set(true);
+    try {
+      const { data } = await (await this.db.db())
+        .from('admin_routes')
+        .select(COLS)
+        .eq('from_location_id', r.to_location_id)
+        .eq('to_location_id', r.from_location_id)
+        .limit(1);
+      if (this.editId() !== r.id) return; // the office moved on to another row
+      const row = (data?.[0] ?? null) as Row | null;
+      this.rev.set(row);
+      this.mirror = !!row; // on when the reverse route exists, off when it would have to be created
+    } finally {
+      if (this.editId() === r.id) this.revLoading.set(false);
+    }
   }
 
   private valid(...n: unknown[]): boolean {
@@ -344,11 +385,23 @@ export class RoutesComponent {
       sedan_price: Number(e.sedan_price),
       suv_price: Number(e.suv_price),
     };
+    const rev = this.rev();
+    const mirror = this.mirror;
+    const both = `${r.pickup} → ${r.drop} and ${r.drop} → ${r.pickup} saved`;
+    const message = !mirror ? `${r.pickup} → ${r.drop} saved` : rev ? both : `${both} (reverse route added)`;
     if (
-      await this.toast.run(
-        async () => ok(await (await this.db.db()).from('routes').update(patch).eq('id', r.id)),
-        `${r.pickup} → ${r.drop} saved`,
-      )
+      await this.toast.run(async () => {
+        const db = await this.db.db();
+        ok(await db.from('routes').update(patch).eq('id', r.id));
+        if (!mirror) return;
+        if (rev) ok(await db.from('routes').update(patch).eq('id', rev.id));
+        else
+          ok(
+            await db
+              .from('routes')
+              .insert({ from_location_id: r.to_location_id, to_location_id: r.from_location_id, ...patch }),
+          );
+      }, message)
     ) {
       this.editId.set(null);
       await this.list.load();

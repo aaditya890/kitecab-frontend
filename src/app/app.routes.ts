@@ -1,7 +1,5 @@
 import { Routes } from '@angular/router';
-
 import { PublicLayoutComponent } from './layout/public-layout.component';
-
 const notFound = () => import('./features/not-found/not-found.component').then((m) => m.NotFoundComponent);
 const service = () => import('./features/services/service-page.component').then((m) => m.ServicePageComponent);
 const city = () => import('./features/cities/city-page.component').then((m) => m.CityPageComponent);
@@ -20,7 +18,6 @@ export const routes: Routes = [
         path: '',
         loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent),
       },
-
       // SEO pages
       {
         path: 'taxi-routes',
@@ -51,7 +48,6 @@ export const routes: Routes = [
         loadComponent: service,
         data: { service: 'local-rental' },
       },
-
       {
         path: 'about-us',
         loadComponent: () => import('./features/pages/about.component').then((m) => m.AboutComponent),
@@ -60,7 +56,6 @@ export const routes: Routes = [
         path: 'contact-us',
         loadComponent: () => import('./features/pages/contact.component').then((m) => m.ContactComponent),
       },
-
       // Policy URLs are the same as the live site, so existing Google rankings are kept.
       {
         path: 'privacy-policies',
@@ -76,7 +71,6 @@ export const routes: Routes = [
         path: 'refund-policy',
         loadComponent: () => import('./features/policies/refund-policy.component').then((m) => m.RefundPolicyComponent),
       },
-
       // Prerendered as /404/index.html; CloudFront serves it (with status 404) for unknown URLs.
       { path: '404', loadComponent: notFound },
       { path: '**', loadComponent: notFound },

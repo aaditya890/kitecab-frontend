@@ -211,6 +211,13 @@
   .kc-adm-table td {
     @apply border-y border-black/[0.06] bg-white px-4 py-3.5 align-middle transition-[background-color,border-color] duration-150;
   }
+  /* denser rows for the side-by-side lists (drivers, cars) */
+  .kc-adm-table.kc-rows-tight {
+    @apply border-spacing-y-1.5;
+  }
+  .kc-adm-table.kc-rows-tight td {
+    @apply py-2.5;
+  }
   .kc-adm-table td:first-child {
     @apply rounded-l-xl border-l;
   }

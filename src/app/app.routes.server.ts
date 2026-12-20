@@ -1,5 +1,4 @@
 import { RenderMode, ServerRoute } from '@angular/ssr';
-
 import { HUBS } from './data/places';
 import { SEO_ROUTES } from './data/seo-routes';
 import { TOWNS } from './data/towns';

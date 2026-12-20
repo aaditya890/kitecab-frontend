@@ -11,6 +11,7 @@ import { ok } from '../core/paged-list';
 import { ToastService } from '../core/toast.service';
 import { BadgeComponent } from '../ui/badge.component';
 import { ContactActionsComponent, waLink } from '../ui/contact-actions.component';
+import { PickComponent, type PickOption } from '../ui/pick.component';
 
 interface Booking extends InvoiceBooking {
   status: string;
@@ -119,7 +120,7 @@ const ACTION_LABEL: Record<string, string> = {
 
 @Component({
   selector: 'kc-admin-booking-detail',
-  imports: [FormsModule, RouterLink, BadgeComponent, ContactActionsComponent, PlaceInputComponent],
+  imports: [FormsModule, RouterLink, BadgeComponent, ContactActionsComponent, PlaceInputComponent, PickComponent],
   template: `
     <a routerLink="/kc-admin-0/bookings" class="text-sm text-kc-teal hover:underline">← All bookings</a>
 
@@ -596,24 +597,30 @@ const ACTION_LABEL: Record<string, string> = {
                 <p class="mt-1.5 text-center text-xs text-amber-700">Not sent to the customer yet</p>
               }
             }
-            <label class="mt-3 block text-sm"
-              ><span class="kc-adm-label">{{ b.driver_id ? 'Change driver' : 'Driver' }}</span>
-              <select class="kc-adm-input w-full" [(ngModel)]="driverId" (ngModelChange)="onDriver($event)">
-                <option [ngValue]="null">— none —</option>
-                @for (d of drivers(); track d.id) {
-                  <option [ngValue]="d.id">{{ d.full_name }} · {{ d.mobile }}</option>
-                }
-              </select>
-            </label>
-            <label class="mt-2 block text-sm"
-              ><span class="kc-adm-label">Car</span>
-              <select class="kc-adm-input w-full" [(ngModel)]="vehicleId">
-                <option [ngValue]="null">— none —</option>
-                @for (v of vehicles(); track v.id) {
-                  <option [ngValue]="v.id">{{ v.registration_no }} · {{ v.model || v.car_type }}</option>
-                }
-              </select>
-            </label>
+            <div class="mt-3 text-sm">
+              <span class="kc-adm-label">{{ b.driver_id ? 'Change driver' : 'Driver' }}</span>
+              <kc-pick
+                [options]="driverPicks()"
+                [value]="driverId"
+                (valueChange)="driverId = $event; onDriver($event)"
+                placeholder="— none —"
+                searchPlaceholder="Type a name or mobile"
+              />
+            </div>
+            <div class="mt-2 text-sm">
+              <span class="kc-adm-label">Car</span>
+              <kc-pick
+                [options]="carPicks()"
+                [value]="vehicleId"
+                (valueChange)="vehicleId = $event; onVehicle($event)"
+                placeholder="— none —"
+                searchPlaceholder="Type a car number or model"
+              />
+            </div>
+            <p class="mt-1.5 text-xs text-kc-muted">
+              Picking one fills in the other (usual pairing). Change either on its own — the booking keeps what you
+              choose here.
+            </p>
             @if (!drivers().length) {
               <p class="mt-2 text-xs text-kc-muted">
                 No approved drivers yet.
@@ -892,6 +899,10 @@ export class BookingDetailComponent implements OnInit {
     feedback: '',
   };
   private readonly chosenDriver = signal<number | null>(null);
+  private readonly chosenVehicle = signal<number | null>(null);
+  /** True while the field still holds a value this screen filled in, so only auto-fills get overwritten. */
+  private autoDriver = false;
+  private autoVehicle = false;
 
   protected readonly latestPayment = computed<Payment | null>(() => this.payments()[0] ?? null);
   /** When each WhatsApp was last sent (from the timeline, newest first): shows "Sent …" and guards resends. */
@@ -941,6 +952,27 @@ export class BookingDetailComponent implements OnInit {
     const d = this.chosenDriver();
     return [...this.allVehicles()].sort((a, b) => Number(b.driver_id === d) - Number(a.driver_id === d));
   });
+  /** Drivers, with the chosen car's usual driver first. */
+  protected readonly driverOptions = computed(() => {
+    const car = this.allVehicles().find((v) => v.id === this.chosenVehicle());
+    const own = car?.driver_id ?? null;
+    return [...this.drivers()].sort((a, b) => Number(b.id === own) - Number(a.id === own));
+  });
+  /** Name of a car's usual driver, for the car dropdown. */
+  protected driverOfCar(driverId: number | null | undefined): string {
+    return this.drivers().find((d) => d.id === driverId)?.full_name ?? '';
+  }
+  /** Rows for the searchable pickers (type a name, mobile, car number or model). */
+  protected readonly driverPicks = computed<PickOption[]>(() =>
+    this.driverOptions().map((d) => ({ id: d.id, label: d.full_name, hint: d.mobile })),
+  );
+  protected readonly carPicks = computed<PickOption[]>(() =>
+    this.vehicles().map((v) => ({
+      id: v.id,
+      label: v.registration_no,
+      hint: [v.model || v.car_type, this.driverOfCar(v.driver_id)].filter(Boolean).join(' · '),
+    })),
+  );
 
   /** Only facts that have a value — no empty boxes. */
   protected readonly facts = computed(() => {
@@ -1052,6 +1084,9 @@ export class BookingDetailComponent implements OnInit {
     this.driverId = booking.driver_id;
     this.vehicleId = booking.vehicle_id;
     this.chosenDriver.set(booking.driver_id);
+    this.chosenVehicle.set(booking.vehicle_id);
+    this.autoDriver = false;
+    this.autoVehicle = false;
     this.payments.set((p.data ?? []) as Payment[]);
     this.activity.set((a.data ?? []) as Activity[]);
     this.drivers.set((d.data ?? []) as Driver[]);
@@ -1313,10 +1348,33 @@ export class BookingDetailComponent implements OnInit {
     );
   }
 
+  /**
+   * Driver chosen by hand: his usual car is filled in, unless a car was chosen by hand too.
+   * Cars and drivers are swapped around a lot, so neither field is locked to the other.
+   */
   protected onDriver(id: number | null): void {
     this.chosenDriver.set(id);
-    const own = this.allVehicles().find((v) => v.driver_id === id);
-    if (own) this.vehicleId = own.id;
+    this.autoDriver = false;
+    if (this.vehicleId !== null && !this.autoVehicle) return;
+    const own = this.allVehicles().find((v) => v.driver_id === id) ?? null;
+    if (own?.id !== undefined && own.id !== this.vehicleId) {
+      this.vehicleId = own.id;
+      this.chosenVehicle.set(own.id);
+      this.autoVehicle = true;
+    }
+  }
+
+  /** Car chosen by hand: its usual driver is filled in, unless a driver was chosen by hand too. */
+  protected onVehicle(id: number | null): void {
+    this.chosenVehicle.set(id);
+    this.autoVehicle = false;
+    if (this.driverId !== null && !this.autoDriver) return;
+    const own = this.allVehicles().find((v) => v.id === id)?.driver_id ?? null;
+    if (own !== null && own !== this.driverId) {
+      this.driverId = own;
+      this.chosenDriver.set(own);
+      this.autoDriver = true;
+    }
   }
 
   protected assign(): void {
@@ -1395,14 +1453,12 @@ export class BookingDetailComponent implements OnInit {
     await this.toast.run(
       () =>
         downloadInvoice(b, {
-          advancePaid: this.paid(),
           phone: this.site.contact().phoneDisplay,
           email: this.site.contact().email,
           driver: this.currentDriver()?.full_name ?? null,
           carNumber: this.currentCar()?.registration_no ?? null,
           extraCharges: b.extra_charges,
           discount: b.discount_amount,
-          status: b.status,
         }),
       'Invoice downloaded',
     );

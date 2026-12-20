@@ -8,6 +8,7 @@ import { ToastService } from '../core/toast.service';
 import { BadgeComponent } from '../ui/badge.component';
 import { ContactActionsComponent } from '../ui/contact-actions.component';
 import { PageHeadComponent } from '../ui/page-head.component';
+import { SearchBoxComponent } from '../ui/search-box.component';
 import { SkeletonRowComponent } from '../ui/skeleton-row.component';
 
 interface Driver {
@@ -57,7 +58,7 @@ const blankVehicle = (): Vehicle => ({
 
 @Component({
   selector: 'kc-admin-drivers',
-  imports: [SkeletonRowComponent, FormsModule, BadgeComponent, ContactActionsComponent, PageHeadComponent],
+  imports: [SkeletonRowComponent, FormsModule, BadgeComponent, ContactActionsComponent, PageHeadComponent, SearchBoxComponent],
   template: `
     <kc-page-head title="Drivers and cars" sub="Only approved drivers and active cars can be assigned to bookings." />
 
@@ -82,11 +83,33 @@ const blankVehicle = (): Vehicle => ({
       </div>
     </div>
 
+    <div
+      class="kc-adm-card sticky top-[56px] z-20 mt-5 flex flex-wrap items-center gap-2 p-3 shadow-sm lg:top-2"
+    >
+      <kc-search placeholder="Search driver name, mobile, licence or car number" [(value)]="q" />
+      @if (q()) {
+        <button
+          type="button"
+          class="h-10 rounded-xl px-3 text-sm font-medium text-kc-teal hover:bg-kc-teal/5"
+          (click)="q.set('')"
+        >
+          Clear
+        </button>
+        <span class="px-1 text-sm text-kc-muted"
+          >{{ shownDrivers().length }} {{ shownDrivers().length === 1 ? 'driver' : 'drivers' }} ·
+          {{ shownVehicles().length }} {{ shownVehicles().length === 1 ? 'car' : 'cars' }}</span
+        >
+      }
+    </div>
+
     <div class="mt-5 grid gap-5 2xl:grid-cols-2">
       <section class="kc-adm-card min-w-0 overflow-hidden">
         <div class="kc-adm-card-head">
           <h2 class="font-semibold">
-            Drivers <span class="ml-1 text-sm font-normal text-kc-muted">{{ drivers().length }}</span>
+            Drivers
+            <span class="ml-1 text-sm font-normal text-kc-muted"
+              >{{ shownDrivers().length }}@if (q()) { <span>of {{ drivers().length }}</span> }</span
+            >
           </h2>
           <button type="button" class="kc-adm-btn-primary" (click)="d = blankDriver()">+ Add driver</button>
         </div>
@@ -135,7 +158,7 @@ const blankVehicle = (): Vehicle => ({
           </form>
         }
         <div class="overflow-x-auto">
-          <table class="kc-adm-table">
+          <table class="kc-adm-table kc-rows-tight">
             <thead>
               <tr>
                 <th>Driver</th>
@@ -145,12 +168,12 @@ const blankVehicle = (): Vehicle => ({
               </tr>
             </thead>
             <tbody>
-              @for (x of drivers(); track x.id) {
+              @for (x of shownDrivers(); track x.id) {
                 <tr [class.opacity-60]="x.status === 'suspended'">
                   <td>
-                    <span class="flex items-start gap-2.5">
+                    <span class="flex items-start gap-2">
                       <span
-                        class="grid size-8 shrink-0 place-items-center rounded-full bg-kc-teal/10 text-xs font-semibold text-kc-teal uppercase"
+                        class="grid size-7 shrink-0 place-items-center rounded-full bg-kc-teal/10 text-[11px] font-semibold text-kc-teal uppercase"
                         >{{ x.full_name.charAt(0) }}</span
                       >
                       <span class="min-w-0">
@@ -158,6 +181,13 @@ const blankVehicle = (): Vehicle => ({
                         <kc-contact [mobile]="x.mobile" [compact]="true" />
                         @if (x.notes) {
                           <span class="block max-w-52 truncate text-xs text-kc-muted">{{ x.notes }}</span>
+                        }
+                        @if (carsOf(x.id).length) {
+                          <span class="mt-1 flex flex-wrap gap-1">
+                            @for (c of carsOf(x.id); track c.id) {
+                              <span class="kc-adm-pill" [title]="c.model || c.car_type">{{ c.registration_no }}</span>
+                            }
+                          </span>
                         }
                       </span>
                     </span>
@@ -185,7 +215,7 @@ const blankVehicle = (): Vehicle => ({
                 } @else {
                   <tr>
                     <td colspan="4" class="py-10 text-center text-kc-muted">
-                      {{ 'No drivers yet.' }}
+                      {{ q() ? 'No driver matches that search.' : 'No drivers yet.' }}
                     </td>
                   </tr>
                 }
@@ -198,7 +228,10 @@ const blankVehicle = (): Vehicle => ({
       <section class="kc-adm-card min-w-0 overflow-hidden">
         <div class="kc-adm-card-head">
           <h2 class="font-semibold">
-            Cars <span class="ml-1 text-sm font-normal text-kc-muted">{{ vehicles().length }}</span>
+            Cars
+            <span class="ml-1 text-sm font-normal text-kc-muted"
+              >{{ shownVehicles().length }}@if (q()) { <span>of {{ vehicles().length }}</span> }</span
+            >
           </h2>
           <button type="button" class="kc-adm-btn-primary" (click)="v = blankVehicle()">+ Add car</button>
         </div>
@@ -265,7 +298,7 @@ const blankVehicle = (): Vehicle => ({
           </form>
         }
         <div class="overflow-x-auto">
-          <table class="kc-adm-table">
+          <table class="kc-adm-table kc-rows-tight">
             <thead>
               <tr>
                 <th>Car</th>
@@ -275,7 +308,7 @@ const blankVehicle = (): Vehicle => ({
               </tr>
             </thead>
             <tbody>
-              @for (x of vehicles(); track x.id) {
+              @for (x of shownVehicles(); track x.id) {
                 <tr [class.opacity-50]="!x.is_active">
                   <td class="whitespace-nowrap">
                     <span class="block font-semibold tracking-wide text-kc-ink">{{ x.registration_no }}</span>
@@ -285,11 +318,18 @@ const blankVehicle = (): Vehicle => ({
                     >
                   </td>
                   <td class="whitespace-nowrap">
-                    @if (driverName(x.driver_id); as n) {
-                      <span class="font-medium text-kc-ink">{{ n }}</span>
-                    } @else {
-                      <span class="text-kc-muted">—</span>
-                    }
+                    <select
+                      class="kc-adm-cell-input w-40"
+                      aria-label="Driver for this car"
+                      [ngModel]="x.driver_id"
+                      [disabled]="savingCar() === x.id"
+                      (ngModelChange)="setVehicleDriver(x, $event)"
+                    >
+                      <option [ngValue]="null">— no driver —</option>
+                      @for (dd of drivers(); track dd.id) {
+                        <option [ngValue]="dd.id">{{ dd.full_name }}</option>
+                      }
+                    </select>
                   </td>
                   <td>
                     <span class="flex flex-wrap gap-1">
@@ -315,7 +355,7 @@ const blankVehicle = (): Vehicle => ({
                 } @else {
                   <tr>
                     <td colspan="4" class="py-10 text-center text-kc-muted">
-                      {{ 'No cars yet.' }}
+                      {{ q() ? 'No car matches that search.' : 'No cars yet.' }}
                     </td>
                   </tr>
                 }
@@ -351,6 +391,50 @@ export class DriversComponent {
   );
   protected d: Driver | null = null;
   protected v: Vehicle | null = null;
+
+  // ---- search ------------------------------------------------------------
+  /** One box for both lists: driver name / mobile / licence, or a car number. */
+  protected readonly q = signal('');
+  /** The car being re-assigned right now (its select is disabled while saving). */
+  protected readonly savingCar = signal<number | null>(null);
+  private readonly needle = computed(() => this.q().trim().toLowerCase().replace(/\s+/g, ' '));
+
+  /** Cars of one driver (shown as pills in the driver row, so a car number finds its driver). */
+  protected carsOf(driverId: number | undefined): Vehicle[] {
+    return driverId ? this.vehicles().filter((v) => v.driver_id === driverId) : [];
+  }
+
+  /** Matches the text as typed, and also ignoring spaces/dashes, so "CG 04 AB" finds CG04AB1234. */
+  private hit(needle: string, ...fields: (string | null | undefined)[]): boolean {
+    const hay = fields.filter(Boolean).join(' ').toLowerCase();
+    const bare = (t: string) => t.replace(/[^a-z0-9]/g, '');
+    return hay.includes(needle) || bare(hay).includes(bare(needle));
+  }
+
+  protected readonly shownDrivers = computed(() => {
+    const n = this.needle();
+    if (!n) return this.drivers();
+    return this.drivers().filter((d) =>
+      this.hit(
+        n,
+        d.full_name,
+        d.mobile,
+        d.alt_mobile,
+        d.license_no,
+        d.notes,
+        ...this.carsOf(d.id).flatMap((v) => [v.registration_no, v.model]),
+      ),
+    );
+  });
+
+  protected readonly shownVehicles = computed(() => {
+    const n = this.needle();
+    if (!n) return this.vehicles();
+    return this.vehicles().filter((v) => {
+      const d = this.drivers().find((x) => x.id === v.driver_id);
+      return this.hit(n, v.registration_no, v.model, v.car_type, d?.full_name, d?.mobile, d?.alt_mobile);
+    });
+  });
 
   constructor() {
     void this.load();
@@ -400,6 +484,25 @@ export class DriversComponent {
   /** Expired or expiring within 30 days. */
   protected soon(date: string | null): boolean {
     return !!date && new Date(date).getTime() < Date.now() + 30 * 86_400_000;
+  }
+
+  /**
+   * Changes which driver a car belongs to, straight from the list.
+   * Cars and drivers move around often, so this is one click instead of opening the car form.
+   */
+  protected async setVehicleDriver(x: Vehicle, driverId: number | null): Promise<void> {
+    const id = x.id;
+    if (!id || x.driver_id === driverId) return;
+    this.savingCar.set(id);
+    const db = await this.db.db();
+    const done = await this.toast.run(
+      async () => ok(await db.from('vehicles').update({ driver_id: driverId }).eq('id', id)),
+      driverId ? `${x.registration_no} → ${this.driverName(driverId)}` : `${x.registration_no}: driver removed`,
+    );
+    this.savingCar.set(null);
+    if (!done) return;
+    this.vehicles.update((list) => list.map((v) => (v.id === id ? { ...v, driver_id: driverId } : v)));
+    if (this.v?.id === id) this.v = { ...this.v, driver_id: driverId };
   }
 
   protected async saveDriver(): Promise<void> {
