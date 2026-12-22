@@ -135,16 +135,65 @@ const RT_NUMBERS = [
                   ></button>
                 </td>
                 <td class="text-right">
-                  <button
-                    type="button"
-                    class="kc-adm-btn-primary !px-3"
-                    [disabled]="!dirty.has(r)"
-                    (click)="saveRental(r)"
-                  >
-                    {{ r.id ? 'Save' : 'Add' }}
-                  </button>
+                  <span class="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      class="kc-adm-btn-primary !px-3"
+                      [disabled]="!dirty.has(r)"
+                      (click)="saveRental(r)"
+                    >
+                      {{ r.id ? 'Save' : 'Add' }}
+                    </button>
+                    @if (isAdmin()) {
+                      <button
+                        type="button"
+                        class="grid size-9 place-items-center rounded-xl text-kc-muted hover:bg-red-50 hover:text-red-700"
+                        (click)="askRental(r)"
+                        [title]="r.id ? 'Delete package' : 'Remove this row'"
+                        [attr.aria-label]="'Delete package ' + r.hours + ' hours ' + r.km + ' km'"
+                      >
+                        <svg
+                            viewBox="0 0 24 24"
+                            class="size-4"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                          </svg>
+                      </button>
+                    }
+                  </span>
                 </td>
               </tr>
+              @if (delRow() === r) {
+                <tr>
+                  <td colspan="6" class="!py-3">
+                    <div class="rounded-xl border border-red-200 bg-red-50/60 p-3">
+                      <p class="text-sm text-red-900">
+                        <b>Delete the {{ r.hours }} hours / {{ r.km }} km package permanently?</b> This cannot be undone.
+                        To only hide it from the website, switch it off instead.
+                      </p>
+                      <p class="mt-1 text-xs text-red-800">
+                        Old bookings on this package stay, but they will no longer be linked to it.
+                      </p>
+                      <div class="mt-2 flex gap-2">
+                        <button
+                          type="button"
+                          class="kc-adm-btn-primary !bg-red-700"
+                          [disabled]="deleting()"
+                          (click)="removeRental(r)"
+                        >
+                          Delete permanently</button
+                        ><button type="button" class="kc-adm-btn" (click)="delRow.set(null)">Keep it</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
             } @empty {
               @if (loading()) {
                 @for (i of [1, 2, 3, 4, 5]; track i) {
@@ -215,16 +264,62 @@ const RT_NUMBERS = [
                   ></button>
                 </td>
                 <td class="text-right">
-                  <button
-                    type="button"
-                    class="kc-adm-btn-primary !px-3"
-                    [disabled]="!dirty.has(r)"
-                    (click)="saveRoundTrip(r)"
-                  >
-                    Save
-                  </button>
+                  <span class="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      class="kc-adm-btn-primary !px-3"
+                      [disabled]="!dirty.has(r)"
+                      (click)="saveRoundTrip(r)"
+                    >
+                      Save
+                    </button>
+                    @if (isAdmin()) {
+                      <button
+                        type="button"
+                        class="grid size-9 place-items-center rounded-xl text-kc-muted hover:bg-red-50 hover:text-red-700"
+                        (click)="delRow.set(r)"
+                        title="Delete waiting slot"
+                        [attr.aria-label]="'Delete waiting slot ' + r.waiting_slot"
+                      >
+                        <svg
+                            viewBox="0 0 24 24"
+                            class="size-4"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                          </svg>
+                      </button>
+                    }
+                  </span>
                 </td>
               </tr>
+              @if (delRow() === r) {
+                <tr>
+                  <td colspan="9" class="!py-3">
+                    <div class="rounded-xl border border-red-200 bg-red-50/60 p-3">
+                      <p class="text-sm text-red-900">
+                        <b>Delete the “{{ r.waiting_slot }}” waiting slot permanently?</b> It disappears from the website
+                        and from the office booking form. This cannot be undone — to only hide it, switch it off.
+                      </p>
+                      <div class="mt-2 flex gap-2">
+                        <button
+                          type="button"
+                          class="kc-adm-btn-primary !bg-red-700"
+                          [disabled]="deleting()"
+                          (click)="removeRoundTrip(r)"
+                        >
+                          Delete permanently</button
+                        ><button type="button" class="kc-adm-btn" (click)="delRow.set(null)">Keep it</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
             } @empty {
               @if (loading()) {
                 @for (i of [1, 2, 3, 4, 5]; track i) {
@@ -258,6 +353,10 @@ export class RatesComponent {
   protected readonly rentals = signal<Rental[]>([]);
   protected readonly roundTrip = signal<RoundTrip[]>([]);
   protected readonly loading = signal(true);
+  protected readonly isAdmin = this.db.isAdmin;
+  /** The row whose delete question is showing. */
+  protected readonly delRow = signal<object | null>(null);
+  protected readonly deleting = signal(false);
   /** Rows edited but not saved yet (enables their Save button). */
   protected readonly dirty = new Set<object>();
   private readonly tick = signal(0);
@@ -284,6 +383,7 @@ export class RatesComponent {
     ]);
     if (r.error || t.error) this.toast.error(r.error ?? t.error);
     this.dirty.clear();
+    this.delRow.set(null);
     this.rentals.set((r.data ?? []) as Rental[]);
     this.roundTrip.set((t.data ?? []) as RoundTrip[]);
     this.loading.set(false);
@@ -332,6 +432,45 @@ export class RatesComponent {
     ) {
       await this.load();
     }
+  }
+
+  /** Trash on a package: an unsaved row just goes away, a saved one asks first. */
+  protected askRental(r: Rental): void {
+    if (r.id) {
+      this.delRow.set(r);
+      return;
+    }
+    this.dirty.delete(r);
+    this.rentals.update((l) => l.filter((x) => x !== r));
+  }
+
+  protected async removeRental(r: Rental): Promise<void> {
+    if (r.id) await this.removeRow('rental_packages', r.id, 'rental_package', `${r.hours} hours ${r.km} km package`);
+  }
+
+  protected async removeRoundTrip(r: RoundTrip): Promise<void> {
+    await this.removeRow('round_trip_rates', r.id, 'round_trip_rate', `${r.waiting_slot} waiting slot`);
+  }
+
+  /** Permanently removes one rate row and writes it to the activity log. */
+  private async removeRow(table: string, id: number, entity: string, label: string): Promise<void> {
+    if (this.deleting()) return;
+    this.deleting.set(true);
+    const done = await this.toast.run(async () => {
+      const db = await this.db.db();
+      const res = await db.from(table).delete().eq('id', id).select('id');
+      ok(res);
+      if (!res.data?.length) throw new Error('Nothing was deleted. Only an admin can delete rates.');
+      await db.from('activity_log').insert({
+        actor_id: this.db.userId(),
+        entity,
+        entity_id: String(id),
+        action: 'deleted',
+        detail: label,
+      });
+    }, `${label} deleted`);
+    this.deleting.set(false);
+    if (done) await this.load();
   }
 
   protected async saveRoundTrip(r: RoundTrip): Promise<void> {

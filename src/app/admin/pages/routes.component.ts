@@ -261,10 +261,65 @@ const COLS =
                       </button>
                     </span>
                   } @else {
-                    <button type="button" class="kc-adm-btn" (click)="startEdit(r)">Edit</button>
+                    <span class="inline-flex items-center gap-1.5">
+                      <button type="button" class="kc-adm-btn" (click)="startEdit(r)">Edit</button>
+                      @if (isAdmin()) {
+                        <button
+                          type="button"
+                          class="grid size-9 place-items-center rounded-xl text-kc-muted hover:bg-red-50 hover:text-red-700"
+                          (click)="askDelete(r)"
+                          title="Delete route"
+                          [attr.aria-label]="'Delete route ' + r.pickup + ' to ' + r.drop"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            class="size-4"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                          </svg>
+                        </button>
+                      }
+                    </span>
                   }
                 </td>
               </tr>
+              @if (delId() === r.id) {
+                <tr>
+                  <td colspan="6" class="!py-3">
+                    <div class="rounded-xl border border-red-200 bg-red-50/60 p-3">
+                      <p class="text-sm text-red-900">
+                        <b>Delete {{ r.pickup }} → {{ r.drop }} permanently?</b> This cannot be undone. To only hide it
+                        from the website, switch it off instead.
+                      </p>
+                      <p class="mt-1 text-xs text-red-800">
+                        Old bookings on this route stay, but they will no longer be linked to it.
+                      </p>
+                      @if (delRev(); as rv) {
+                        <label class="mt-2 flex items-start gap-1.5 text-xs text-red-900">
+                          <input type="checkbox" class="mt-0.5 size-3.5 shrink-0 accent-red-700" [(ngModel)]="delMirror" />
+                          <span>Also delete the return route ({{ r.drop }} → {{ r.pickup }}, {{ rs(rv.sedan_price) }} sedan)</span>
+                        </label>
+                      }
+                      <div class="mt-2 flex gap-2">
+                        <button
+                          type="button"
+                          class="kc-adm-btn-primary !bg-red-700"
+                          [disabled]="deleting()"
+                          (click)="remove(r)"
+                        >
+                          Delete permanently</button
+                        ><button type="button" class="kc-adm-btn" (click)="delId.set(null)">Keep it</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
             } @empty {
               @if (list.loading()) {
                 @for (i of [1, 2, 3, 4, 5]; track i) {
@@ -294,8 +349,14 @@ export class RoutesComponent {
   protected readonly actives = ACTIVES;
   protected q = '';
   protected active = '';
+  protected readonly isAdmin = this.db.isAdmin;
   protected readonly busy = signal<number | null>(null);
   protected readonly editId = signal<number | null>(null);
+  /** Row whose delete question is showing, and its reverse route if that is saved. */
+  protected readonly delId = signal<number | null>(null);
+  protected readonly delRev = signal<Row | null>(null);
+  protected delMirror = false;
+  protected readonly deleting = signal(false);
   protected e: Partial<Row> = {};
   /** The B → A row of the route being edited, if it is saved in the database. */
   protected readonly rev = signal<Row | null>(null);
@@ -345,23 +406,29 @@ export class RoutesComponent {
       suv_price: r.suv_price,
     };
     this.editId.set(r.id);
+    this.delId.set(null);
     this.rev.set(null);
     this.mirror = false;
     void this.loadReverse(r);
+  }
+
+  /** The B → A row of a route, when it is saved in the database. */
+  private async reverseOf(r: Row): Promise<Row | null> {
+    const { data } = await (await this.db.db())
+      .from('admin_routes')
+      .select(COLS)
+      .eq('from_location_id', r.to_location_id)
+      .eq('to_location_id', r.from_location_id)
+      .limit(1);
+    return (data?.[0] ?? null) as Row | null;
   }
 
   /** Looks up the B → A row so the edit form knows whether it can mirror the fares. */
   private async loadReverse(r: Row): Promise<void> {
     this.revLoading.set(true);
     try {
-      const { data } = await (await this.db.db())
-        .from('admin_routes')
-        .select(COLS)
-        .eq('from_location_id', r.to_location_id)
-        .eq('to_location_id', r.from_location_id)
-        .limit(1);
+      const row = await this.reverseOf(r);
       if (this.editId() !== r.id) return; // the office moved on to another row
-      const row = (data?.[0] ?? null) as Row | null;
       this.rev.set(row);
       this.mirror = !!row; // on when the reverse route exists, off when it would have to be created
     } finally {
@@ -404,6 +471,47 @@ export class RoutesComponent {
       }, message)
     ) {
       this.editId.set(null);
+      await this.list.load();
+    }
+  }
+
+  /** Opens the delete question for one row and looks up its return route. */
+  protected async askDelete(r: Row): Promise<void> {
+    this.editId.set(null);
+    this.delId.set(r.id);
+    this.delRev.set(null);
+    this.delMirror = false;
+    const row = await this.reverseOf(r);
+    if (this.delId() === r.id) this.delRev.set(row);
+  }
+
+  /** Permanently removes a route (and optionally its return route). */
+  protected async remove(r: Row): Promise<void> {
+    if (this.deleting()) return;
+    const rev = this.delRev();
+    const alsoRev = this.delMirror && !!rev;
+    const ids = alsoRev ? [r.id, rev!.id] : [r.id];
+    const label = `${r.pickup} → ${r.drop}`;
+    this.deleting.set(true);
+    const done = await this.toast.run(
+      async () => {
+        const db = await this.db.db();
+        const res = await db.from('routes').delete().in('id', ids).select('id');
+        ok(res);
+        if (!res.data?.length) throw new Error('Route was not deleted. Only an admin can delete routes.');
+        await db.from('activity_log').insert({
+          actor_id: this.db.userId(),
+          entity: 'route',
+          entity_id: String(r.id),
+          action: 'deleted',
+          detail: alsoRev ? `${label} and ${r.drop} → ${r.pickup}` : label,
+        });
+      },
+      alsoRev ? `${label} and its return route deleted` : `${label} deleted`,
+    );
+    this.deleting.set(false);
+    if (done) {
+      this.delId.set(null);
       await this.list.load();
     }
   }
